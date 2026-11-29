@@ -32,7 +32,7 @@
  * the chain was. The page pings for this number before sending, so the answer
  * is "your device is running an older version" instead of silence.
  */
-const PUSH_SW_VERSION = 3;
+const PUSH_SW_VERSION = 4;
 
 const PUSH_COPY = {
   en: {
@@ -40,6 +40,7 @@ const PUSH_COPY = {
     plan: { title: "Workout time", body: "Your scheduled workout starts now." },
     leave: { title: "Time to leave", body: "Leave now to get there for your workout." },
     desk: { title: "A 2-minute reset", body: "You've been at the desk a while: neck, eyes, a breath." },
+    bed: { title: "Bedtime in 30 minutes", body: "Sleep mode: the evening habits, a breath, lights out." },
     test: { title: "Notifications are working", body: "This is what a rest alert will look like." },
   },
   bg: {
@@ -47,6 +48,7 @@ const PUSH_COPY = {
     plan: { title: "Време за тренировка", body: "Планираната тренировка започва сега." },
     leave: { title: "Време е да тръгваш", body: "Тръгни сега, за да стигнеш за тренировката." },
     desk: { title: "Ресет за 2 минути", body: "Отдавна си на бюрото: врат, очи, едно издишване." },
+    bed: { title: "След 30 минути е време за лягане", body: "Режим сън: вечерните навици, едно дишане и гасене." },
     test: { title: "Известията работят", body: "Така ще изглежда сигналът за края на почивката." },
   },
 };
@@ -58,6 +60,7 @@ const PUSH_URL = {
   plan: "./#/client/progress?tab=history",
   leave: "./#/client/progress?tab=history",
   desk: "./#/client",
+  bed: "./#/client",
   test: "./#/client",
 };
 
