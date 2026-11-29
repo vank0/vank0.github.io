@@ -32,19 +32,21 @@
  * the chain was. The page pings for this number before sending, so the answer
  * is "your device is running an older version" instead of silence.
  */
-const PUSH_SW_VERSION = 2;
+const PUSH_SW_VERSION = 3;
 
 const PUSH_COPY = {
   en: {
     rest: { title: "Rest over", body: "Next set." },
     plan: { title: "Workout time", body: "Your scheduled workout starts now." },
     leave: { title: "Time to leave", body: "Leave now to get there for your workout." },
+    desk: { title: "A 2-minute reset", body: "You've been at the desk a while: neck, eyes, a breath." },
     test: { title: "Notifications are working", body: "This is what a rest alert will look like." },
   },
   bg: {
     rest: { title: "Почивката свърши", body: "Следваща серия." },
     plan: { title: "Време за тренировка", body: "Планираната тренировка започва сега." },
     leave: { title: "Време е да тръгваш", body: "Тръгни сега, за да стигнеш за тренировката." },
+    desk: { title: "Ресет за 2 минути", body: "Отдавна си на бюрото: врат, очи, едно издишване." },
     test: { title: "Известията работят", body: "Така ще изглежда сигналът за края на почивката." },
   },
 };
@@ -55,6 +57,7 @@ const PUSH_URL = {
   rest: "./#/client",
   plan: "./#/client/progress?tab=history",
   leave: "./#/client/progress?tab=history",
+  desk: "./#/client",
   test: "./#/client",
 };
 
