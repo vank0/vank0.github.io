@@ -1,0 +1,36 @@
+THIRD-PARTY NOTICES
+
+This app includes material from the projects below.
+
+------------------------------------------------------------------------------
+free-exercise-db  —  https://github.com/yuhonas/free-exercise-db
+Exercise names, instructions and photos for the imported part of the catalogue.
+Released into the public domain (The Unlicense).
+
+------------------------------------------------------------------------------
+exercises-dataset  —  https://github.com/shahanbutt/exercises-dataset
+English step-by-step instructions for a small number of exercises (used as
+published; the Bulgarian text is a translation of them). The media in that
+repository is NOT used here. Instruction text is under the MIT License:
+
+MIT License
+
+Copyright (c) 2026 Hasan Emir Yıldırım
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation and data files (the "Software"),
+to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or
+sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
