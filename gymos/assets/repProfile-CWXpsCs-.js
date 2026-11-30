@@ -1,1 +1,0 @@
-import{t as e}from"./db-Dxw3C3ya.js";import{la as t,ua as n}from"./gymos-DLPsBmOJ.js";async function r(t){let r=await e.sessions.where(`accountId`).equals(t).filter(e=>e.endedAt!=null).sortBy(`startedAt`);return n(r)}async function i(e){return t(await r(e))}export{i as n,r as t};
