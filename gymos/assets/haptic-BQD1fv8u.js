@@ -1,1 +1,0 @@
-function e(e=10){typeof navigator<`u`&&typeof navigator.vibrate==`function`&&navigator.vibrate(Math.max(10,e))}export{e as t};
