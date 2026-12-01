@@ -1,0 +1,1 @@
+var e=`idle`,t=new Set,n=()=>e;function r(n){if(n!==e){e=n;for(let e of t)e()}}function i(e){return t.add(e),()=>void t.delete(e)}export{r as n,i as r,n as t};

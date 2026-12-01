@@ -1,0 +1,1 @@
+async function e(e,t,n){let{data:r,error:i}=await e(t,n);if(i)throw Error(i.message||`live: offline`);return r}export{e as t};
