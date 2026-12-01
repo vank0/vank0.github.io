@@ -32,7 +32,7 @@
  * the chain was. The page pings for this number before sending, so the answer
  * is "your device is running an older version" instead of silence.
  */
-const PUSH_SW_VERSION = 4;
+const PUSH_SW_VERSION = 5;
 
 const PUSH_COPY = {
   en: {
@@ -42,6 +42,8 @@ const PUSH_COPY = {
     desk: { title: "A 2-minute reset", body: "You've been at the desk a while: neck, eyes, a breath." },
     bed: { title: "Bedtime in 30 minutes", body: "Sleep mode: the evening habits, a breath, lights out." },
     test: { title: "Notifications are working", body: "This is what a rest alert will look like." },
+    call: { title: "You are being called", body: "An athlete is calling you. Open the board." },
+    alarm: { title: "Pulse alarm", body: "An athlete's pulse is very high. Open the board." },
   },
   bg: {
     rest: { title: "Почивката свърши", body: "Следваща серия." },
@@ -50,6 +52,8 @@ const PUSH_COPY = {
     desk: { title: "Ресет за 2 минути", body: "Отдавна си на бюрото: врат, очи, едно издишване." },
     bed: { title: "След 30 минути е време за лягане", body: "Режим сън: вечерните навици, едно дишане и гасене." },
     test: { title: "Известията работят", body: "Така ще изглежда сигналът за края на почивката." },
+    call: { title: "Викат те", body: "Трениращ те вика. Отвори таблото." },
+    alarm: { title: "Тревога за пулс", body: "Пулсът на трениращ е много висок. Отвори таблото." },
   },
 };
 
@@ -62,7 +66,19 @@ const PUSH_URL = {
   desk: "./#/client",
   bed: "./#/client",
   test: "./#/client",
+  call: "./coach.html",
+  alarm: "./coach.html",
 };
+
+/**
+ * A trainer's kinds (push-call) belong to FORTIVS Doctore, coach.html — a
+ * second app under the same worker. For them only Doctore's windows count as
+ * "looking" and only Doctore's window is focused; for every other kind
+ * Doctore's windows count for nothing (a trainer's board open on the same phone
+ * must not silence the trainer's own rest alert).
+ */
+const COACH_KINDS = ["call", "alarm"];
+const forKind = (list, coach) => list.filter((c) => c.url.includes("coach.html") === coach);
 
 /**
  * This app's own windows, and only this app's.
@@ -105,8 +121,9 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     (async () => {
       const kind = pushKind(event);
+      const coach = COACH_KINDS.includes(kind);
       const copy = PUSH_COPY[await pushLocale()][kind];
-      const clientList = ownWindows(await self.clients.matchAll({ type: "window", includeUncontrolled: true }));
+      const clientList = forKind(ownWindows(await self.clients.matchAll({ type: "window", includeUncontrolled: true })), coach);
       const visible = clientList.some((c) => c.visibilityState === "visible");
       // ALWAYS show something. The old code returned silently when a window was
       // visible, on the reasoning that a notification for something you are
@@ -126,8 +143,11 @@ self.addEventListener("push", (event) => {
         // sent from a screen the user is looking at — the exact case the silent
         // branch exists for. Never silence it.
         silent: visible && kind !== "test",
-        icon: "icon-192.png",
-        badge: "icon-192.png",
+        // a call or a pulse alarm stays until the trainer looks, and buzzes like one
+        requireInteraction: coach,
+        vibrate: coach ? [300, 120, 300, 120, 600] : undefined,
+        icon: coach ? "coach-192.png" : "icon-192.png",
+        badge: coach ? "coach-192.png" : "icon-192.png",
         data: { url: PUSH_URL[kind] || "./#/client", kind },
       });
     })(),
@@ -140,7 +160,9 @@ self.addEventListener("notificationclick", (event) => {
   const url = data.url || "./";
   event.waitUntil(
     (async () => {
-      const clientList = ownWindows(await self.clients.matchAll({ type: "window", includeUncontrolled: true }));
+      const coach = COACH_KINDS.includes(data.kind);
+      // Doctore's kinds focus Doctore (or open it) — never navigate the athlete app away
+      const clientList = forKind(ownWindows(await self.clients.matchAll({ type: "window", includeUncontrolled: true })), coach);
       // Focus the app if it is already open — never open a second copy of a
       // single-page app whose workout state lives in that tab.
       for (const c of clientList) {
@@ -155,7 +177,7 @@ self.addEventListener("notificationclick", (event) => {
         // discarded `data.url` whenever any window existed — so tapping a plan
         // reminder focused whatever page happened to be open and appeared to do
         // nothing at all.
-        if (data.kind && data.kind !== "rest" && "navigate" in c) {
+        if (data.kind && data.kind !== "rest" && !coach && "navigate" in c) {
           try {
             return await c.navigate(url);
           } catch {
