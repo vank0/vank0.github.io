@@ -4,7 +4,7 @@
   "short_name": "Doctore",
   "description": "The trainer's board: every workout shared with you, live.",
   "start_url": "./coach.html",
-  "scope": "./coach.html",
+  "scope": "./",
   "display": "standalone",
   "theme_color": "#1c2130",
   "background_color": "#1c2130",

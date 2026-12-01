@@ -1,0 +1,1 @@
+function e(e,t){let n=e.replace(/[^/]*$/,``);return t?n:new URL(`../doctore/`,n).href}var t=()=>e(location.origin+location.pathname,!1),n=()=>`${t()}coach.html`,r=()=>{let e=(location.origin+location.pathname).replace(/[^/]*$/,``);return new URL(`../gymos/`,e).href};export{n,r,t};

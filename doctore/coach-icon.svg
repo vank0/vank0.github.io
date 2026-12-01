@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- FORTIVS Doctore: Gladiator's gradient reversed, a whistle instead of the
+       dumbbell. Full-bleed and maskable-safe (content within the central 80%). -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22d3ee"/>
+      <stop offset="1" stop-color="#7c5cff"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#g)"/>
+  <g fill="#fff">
+    <rect x="236" y="196" width="196" height="74" rx="20"/>
+    <circle cx="222" cy="304" r="112"/>
+  </g>
+  <circle cx="222" cy="304" r="38" fill="#5f8df9"/>
+  <circle cx="146" cy="176" r="30" fill="none" stroke="#fff" stroke-width="16"/>
+  <path d="M168 196 L196 222" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+</svg>

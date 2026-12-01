@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- FORTIVS Doctore: the trainer's app. Its own manifest and icon, so it
+         installs beside Gladiator as a separate app; same worker, same deploy. -->
+    <link rel="manifest" href="./coach.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./coach-icon.svg" />
+    <link rel="apple-touch-icon" href="./coach-apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-title" content="Doctore" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c2130" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>FORTIVS Doctore</title>
+    <script>
+      // Pre-paint theme and language, as in index.html.
+      (function () {
+        try {
+          var m = localStorage.getItem("gymlog.theme.v1");
+          var t = m === "light" || m === "dark" ? m
+            : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+          document.documentElement.setAttribute("data-theme", t);
+          var l = localStorage.getItem("gymlog.locale.v1");
+          document.documentElement.setAttribute("lang", l === "bg" ? "bg" : "en");
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="../gymos/assets/coach-BwM0SOXH.js"></script>
+    <link rel="modulepreload" crossorigin href="../gymos/assets/rolldown-runtime-hePW80VL.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/react-D7Gq2U9M.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/pwa-b4B5nn1n.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/supabase-DWuhtgaR.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/gymos-Hz0M-b5I.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/theme-DsHs8EeW.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/profile-Cc3pHFgH.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/beep-CY3vXt6E.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/wakeLock-CMOfGiCd.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/doctoreUrl-BokZWg00.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/rpc-sAYj2Tz6.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/channel-DAKqFQwn.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/barcodeDetector-DtjcAURB.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/nameMatch-DLsk7IuD.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/pushCore-C0jwJWGl.js">
+    <link rel="stylesheet" crossorigin href="../gymos/assets/gymos-MvAaJUgZ.css">
+    <link rel="stylesheet" crossorigin href="../gymos/assets/coach-l3wbeDbj.css">
+  </head>
+  <body>
+    <div class="aurora"></div>
+    <div id="root"></div>
+  </body>
+</html>
