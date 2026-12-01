@@ -1,0 +1,1 @@
+import{tt as e,zt as t}from"./gymos-BSLow8kC.js";import{o as n}from"./plannedWorkoutsDb-DZjo3scm.js";import{W as r}from"./index-p5sqpdUh.js";function i(){let i=t(),a=r();return{start:t=>a(async()=>{let r=await n(t);return r.ok?r.sessionId:(e({variant:`error`,message:i(`sched.routineGone`,`That routine was deleted.`)}),null)})}}export{i as t};
