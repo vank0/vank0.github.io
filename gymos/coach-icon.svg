@@ -1,18 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- FORTIVS Doctore: Gladiator's gradient reversed, a whistle instead of the
-       dumbbell. Full-bleed and maskable-safe (content within the central 80%). -->
+  <!-- FORTIVS Doctore — the coach's eye: a stopwatch with a live pulse running through it.
+       Same forge, cold steel light; the same faint laurel. -->
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#22d3ee"/>
-      <stop offset="1" stop-color="#7c5cff"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1d2030"/>
+      <stop offset="1" stop-color="#0c0d14"/>
+    </linearGradient>
+    <radialGradient id="heat" cx="0.5" cy="0.92" r="0.72">
+      <stop offset="0" stop-color="#1fd1d6" stop-opacity="0.7"/>
+      <stop offset="0.45" stop-color="#2f6bff" stop-opacity="0.22"/>
+      <stop offset="1" stop-color="#2f6bff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5ff2e6"/>
+      <stop offset="1" stop-color="#3d8bff"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" fill="url(#g)"/>
+  <clipPath id="r"><rect width="512" height="512" rx="112"/></clipPath>
+  <g clip-path="url(#r)">
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect width="512" height="512" fill="url(#heat)"/>
   <g fill="#fff">
-    <rect x="236" y="196" width="196" height="74" rx="20"/>
-    <circle cx="222" cy="304" r="112"/>
+    <rect x="224" y="96" width="64" height="30" rx="12"/>
+    <rect x="245" y="120" width="22" height="30" rx="6"/>
+    <rect x="350" y="142" width="38" height="22" rx="8" transform="rotate(45 369 153)"/>
   </g>
-  <circle cx="222" cy="304" r="38" fill="#5f8df9"/>
-  <circle cx="146" cy="176" r="30" fill="none" stroke="#fff" stroke-width="16"/>
-  <path d="M168 196 L196 222" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="256" cy="280" r="126" fill="none" stroke="#fff" stroke-width="34"/>
+  <!-- the live pulse across the dial -->
+  <path d="M150 284 L198 284 L222 236 L254 336 L284 254 L304 284 L362 284" fill="none" stroke="url(#steel)" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
 </svg>
