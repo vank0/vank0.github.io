@@ -1,0 +1,1 @@
+import{m as e}from"./react-D7Gq2U9M.js";import{st as t,wn as n}from"./gymos-DlRbR2D1.js";import{t as r}from"./History-DBMbVVcp.js";var i=e();function a(){let e=n();return(0,i.jsxs)(`div`,{children:[(0,i.jsx)(t,{title:e(`nav.plan`,`Plan`)}),(0,i.jsx)(r,{embedded:!0,part:`plan`})]})}export{a as default};

@@ -1,1 +1,0 @@
-var e=[`look`,`notifications`,`devices`,`fitness`,`nutrition`,`eating`,`wellness`,`spaces`,`data`,`ai`,`privacy`,`about`,`profile`],t=e=>`/client/settings${e?`/${e}`:``}`;function n(e){window.location.hash=`#${t(e)}`}var r=()=>n(`profile`);export{t as i,r as n,n as r,e as t};
