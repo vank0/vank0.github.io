@@ -34,6 +34,7 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Blessings" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
@@ -43,18 +44,30 @@
         try {
           var raw = localStorage.getItem('count-your-blessings:v1');
           var t = raw ? JSON.parse(raw).theme : 'system';
-          var dark = t === 'dark' || (t !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var dark =
+            t === 'dark' ||
+            (t !== 'light' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
           document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', dark ? '#1C1613' : '#FAF4EB');
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-BVxozU3y.js"></script>
+    <script type="module" crossorigin src="./assets/index-BAa5IF7Y.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/react-vendor-CI6SGl1L.js">
     <link rel="modulepreload" crossorigin href="./assets/data-content-Buf4yX_l.js">
     <link rel="modulepreload" crossorigin href="./assets/motion-vendor-B0uBEi0B.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-DgylMs4j.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-xIUc1Uez.css">
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <div style="max-width:560px;margin:48px auto;padding:24px;font-family:sans-serif;text-align:center;">
+        <h1>Count Your Blessings — Преброй благословиите си</h1>
+        <p>За да използваш интерактивното преброяване и буркана на благодарността, моля включи JavaScript в браузъра си.</p>
+      </div>
+    </noscript>
   </body>
 </html>
