@@ -6,10 +6,10 @@
  * does two things: the push alerts for calls and pulse alarms (the handlers are
  * Gladiator's push-sw.js, shared — it already routes `call` / `alarm` to
  * coach.html windows), and a network-first fetch so the board is installable.
- * No offline cache: the board is live or it is nothing. `1169` is filled
+ * No offline cache: the board is live or it is nothing. `1170` is filled
  * in by scripts/deploy.sh with the build that push-sw.js belongs to.
  */
-importScripts("../gymos/push-sw.js?v=1169");
+importScripts("../gymos/push-sw.js?v=1170");
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
