@@ -10,18 +10,24 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <title>FORTIVS Gladiator</title>
-    <!-- What a shared link shows (owner, 2026-12-02: it was a bare URL). Both
-         languages: the preview is read before the app knows yours. Absolute
-         image URL — chat apps don't resolve relative ones. -->
-    <meta name="description" content="Workouts, food and recovery in one place. Тренировки, хранене и възстановяване на едно място." />
+    <title>FORTIVS Gladiator — тренировки, хранене и пости</title>
+    <!-- What a shared link shows (owner, 2026-12-02: it was a bare URL). Bulgarian
+         first — the market, and the preview is read before the app knows your
+         language — English after. The image is the showcase's hero (results
+         first, owner 2026-12-02), 1200×630, JPEG so the service worker does not
+         precache it. Absolute URLs — chat apps don't resolve relative ones. -->
+    <meta name="description" content="Ставаш по-силен и го виждаш: тренировки, рекорди и напредък, храна по твоя режим и пости, добавки и навици. Безплатно. Workouts, records and progress, food, fasts and habits — free." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="FORTIVS Gladiator" />
-    <meta property="og:title" content="FORTIVS Gladiator" />
-    <meta property="og:description" content="Workouts, food and recovery in one place. Тренировки, хранене и възстановяване на едно място." />
+    <meta property="og:locale" content="bg_BG" />
+    <meta property="og:title" content="Ставаш по-силен. И го виждаш. — FORTIVS Gladiator" />
+    <meta property="og:description" content="Тренировки, рекорди и напредък, храна по твоя режим и пости, добавки и навици. Безплатно — пробвай без профил." />
     <meta property="og:url" content="https://vank0.github.io/gymos/" />
-    <meta property="og:image" content="https://vank0.github.io/gymos/icon-512.png" />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image" content="https://vank0.github.io/gymos/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Ставаш по-силен. И го виждаш. Телефон с напредъка: изчислен 1ПМ по седмици и рекорди." />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>
       // Pre-paint theme apply so there's no flash of the wrong theme.
       (function () {
@@ -35,56 +41,57 @@
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="./assets/index-B7aIoN24.js"></script>
+    <script type="module" crossorigin src="./assets/index-DMJAmKuv.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-hePW80VL.js">
     <link rel="modulepreload" crossorigin href="./assets/react-D7Gq2U9M.js">
     <link rel="modulepreload" crossorigin href="./assets/pwa-DqS50dj6.js">
     <link rel="modulepreload" crossorigin href="./assets/dexie-CF7lw68D.js">
     <link rel="modulepreload" crossorigin href="./assets/supabase-DWuhtgaR.js">
-    <link rel="modulepreload" crossorigin href="./assets/gymos-SKSFktzQ.js">
-    <link rel="modulepreload" crossorigin href="./assets/db-f-8JxGDX.js">
-    <link rel="modulepreload" crossorigin href="./assets/tombstones-f0zLqevX.js">
-    <link rel="modulepreload" crossorigin href="./assets/accounts-B0MiGxCo.js">
-    <link rel="modulepreload" crossorigin href="./assets/impersonation-DEYfyyvh.js">
+    <link rel="modulepreload" crossorigin href="./assets/gymos-DbZc6BYD.js">
+    <link rel="modulepreload" crossorigin href="./assets/db-MKV9nkCV.js">
+    <link rel="modulepreload" crossorigin href="./assets/tombstones-VcwfDgWC.js">
+    <link rel="modulepreload" crossorigin href="./assets/accounts-B5RR0B3w.js">
+    <link rel="modulepreload" crossorigin href="./assets/impersonation-CyQd6Iw_.js">
     <link rel="modulepreload" crossorigin href="./assets/outboxScope-Bh1XWana.js">
     <link rel="modulepreload" crossorigin href="./assets/palette-Dl378fc6.js">
     <link rel="modulepreload" crossorigin href="./assets/profile-BZHCTnbr.js">
     <link rel="modulepreload" crossorigin href="./assets/theme-DsHs8EeW.js">
-    <link rel="modulepreload" crossorigin href="./assets/supaSync-CFmh84Mw.js">
+    <link rel="modulepreload" crossorigin href="./assets/supaSync-CCC3hV1l.js">
     <link rel="modulepreload" crossorigin href="./assets/nutrition-Dz8dcjOL.js">
     <link rel="modulepreload" crossorigin href="./assets/fasting-CmW1T2hD.js">
     <link rel="modulepreload" crossorigin href="./assets/fastingSchedule-CroeZ_bf.js">
     <link rel="modulepreload" crossorigin href="./assets/macros-CVxKUeea.js">
     <link rel="modulepreload" crossorigin href="./assets/officeLogs-C_AAAGPW.js">
-    <link rel="modulepreload" crossorigin href="./assets/load-C326AsyY.js">
-    <link rel="modulepreload" crossorigin href="./assets/insights-BJUKV6Cd.js">
-    <link rel="modulepreload" crossorigin href="./assets/insightFeed-DFBckiL-.js">
-    <link rel="modulepreload" crossorigin href="./assets/trainingLoad-BIfp9dJy.js">
+    <link rel="modulepreload" crossorigin href="./assets/load-DS-Es6ZZ.js">
+    <link rel="modulepreload" crossorigin href="./assets/insights-BuYsN0ib.js">
+    <link rel="modulepreload" crossorigin href="./assets/insightFeed-C4il5FnL.js">
+    <link rel="modulepreload" crossorigin href="./assets/trainingLoad-Cqjap339.js">
     <link rel="modulepreload" crossorigin href="./assets/readinessInputs-BQAVJcpa.js">
-    <link rel="modulepreload" crossorigin href="./assets/readiness-DoEXvLta.js">
+    <link rel="modulepreload" crossorigin href="./assets/readiness-CAHKFrsG.js">
     <link rel="modulepreload" crossorigin href="./assets/schedule-DMxMhu0C.js">
+    <link rel="modulepreload" crossorigin href="./assets/protocols-N1a_UmEy.js">
     <link rel="modulepreload" crossorigin href="./assets/rules-Dtse-jGs.js">
-    <link rel="modulepreload" crossorigin href="./assets/stackEntries-CKOV5gnc.js">
-    <link rel="modulepreload" crossorigin href="./assets/box-Bpo3Ue8p.js">
-    <link rel="modulepreload" crossorigin href="./assets/habitsDb-Dri2MaBN.js">
+    <link rel="modulepreload" crossorigin href="./assets/stackEntries-DqvF5GaS.js">
+    <link rel="modulepreload" crossorigin href="./assets/box-DmnRvlL1.js">
+    <link rel="modulepreload" crossorigin href="./assets/habitsDb-BUw_TAeg.js">
     <link rel="modulepreload" crossorigin href="./assets/calendar-DbGE5dhv.js">
-    <link rel="modulepreload" crossorigin href="./assets/weeklyGoals-KUVGTfJR.js">
-    <link rel="modulepreload" crossorigin href="./assets/plannedWorkouts-D7ibhbAB.js">
-    <link rel="modulepreload" crossorigin href="./assets/workout-rRl0O8pv.js">
-    <link rel="modulepreload" crossorigin href="./assets/prescribe-CfqQEszk.js">
-    <link rel="modulepreload" crossorigin href="./assets/routines-COzS0WKk.js">
+    <link rel="modulepreload" crossorigin href="./assets/weeklyGoals-BFoL3p6m.js">
+    <link rel="modulepreload" crossorigin href="./assets/plannedWorkouts-BqMvh7Rj.js">
+    <link rel="modulepreload" crossorigin href="./assets/workout-BxeuGM-Q.js">
+    <link rel="modulepreload" crossorigin href="./assets/prescribe-Bx5kE3Vv.js">
+    <link rel="modulepreload" crossorigin href="./assets/routines-Cy5KB2em.js">
     <link rel="modulepreload" crossorigin href="./assets/model-WFWR3hrn.js">
-    <link rel="modulepreload" crossorigin href="./assets/start-CGHT2uIR.js">
-    <link rel="modulepreload" crossorigin href="./assets/plannedWorkoutsDb-DuY7_INd.js">
+    <link rel="modulepreload" crossorigin href="./assets/start-DEgizpaR.js">
+    <link rel="modulepreload" crossorigin href="./assets/plannedWorkoutsDb-Vq2iA585.js">
     <link rel="modulepreload" crossorigin href="./assets/officeConfig-FrVCZ_yF.js">
-    <link rel="modulepreload" crossorigin href="./assets/store-7TJotadx.js">
-    <link rel="modulepreload" crossorigin href="./assets/mindDb--ZTZNM8J.js">
+    <link rel="modulepreload" crossorigin href="./assets/store-Dy6pqE0P.js">
+    <link rel="modulepreload" crossorigin href="./assets/mindDb-_I-rHb7Q.js">
     <link rel="modulepreload" crossorigin href="./assets/sleep-97ZUxFpW.js">
     <link rel="modulepreload" crossorigin href="./assets/nowModel-C0FXPUEA.js">
-    <link rel="modulepreload" crossorigin href="./assets/beep-OVEHzc2q.js">
+    <link rel="modulepreload" crossorigin href="./assets/beep-DwMobEw0.js">
     <link rel="modulepreload" crossorigin href="./assets/minimized-CvDpEJJ1.js">
     <link rel="modulepreload" crossorigin href="./assets/wod-DUQZdMgY.js">
-    <link rel="modulepreload" crossorigin href="./assets/records-DMdt1nNo.js">
+    <link rel="modulepreload" crossorigin href="./assets/records-7HI4xU5T.js">
     <link rel="modulepreload" crossorigin href="./assets/wakeLock-CMOfGiCd.js">
     <link rel="modulepreload" crossorigin href="./assets/doctoreUrl-BokZWg00.js">
     <link rel="stylesheet" crossorigin href="./assets/gymos-D8W6RKk6.css">
