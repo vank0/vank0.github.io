@@ -33,11 +33,20 @@
 
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>Count Your Blessings — Преброй благословиите си</title>
-    <script type="module" crossorigin src="./assets/index-CR9FS42F.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/icons-kAq9xY4L.js">
-    <link rel="modulepreload" crossorigin href="./assets/react-B9HE4fEt.js">
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('count-your-blessings:v1');
+          var t = raw ? JSON.parse(raw).theme : 'system';
+          var dark = t === 'dark' || (t !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-BXt3i509.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/react-BpaniaUk.js">
     <link rel="modulepreload" crossorigin href="./assets/motion-QjSvA3D2.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-CI8TBfUb.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DsXSsAZ3.css">
   </head>
   <body>
     <div id="root"></div>
