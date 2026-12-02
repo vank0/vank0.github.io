@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <radialGradient id="claySun" cx="35%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#FFE49E" />
+      <stop offset="55%" stop-color="#FF9B6A" />
+      <stop offset="100%" stop-color="#E46B4F" />
+    </radialGradient>
+    <radialGradient id="clayHeart" cx="32%" cy="28%" r="68%">
+      <stop offset="0%" stop-color="#FFFDF9" />
+      <stop offset="70%" stop-color="#FFEBE0" />
+      <stop offset="100%" stop-color="#F7C7B4" />
+    </radialGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="18" fill="url(#claySun)" />
+  <path
+    d="M32 45.5C32 45.5 18 36.8 18 26.8C18 22.3 21.5 19 25.6 19C28.3 19 30.6 20.5 32 22.7C33.4 20.5 35.7 19 38.4 19C42.5 19 46 22.3 46 26.8C46 36.8 32 45.5 32 45.5Z"
+    fill="url(#clayHeart)"
+  />
+</svg>
