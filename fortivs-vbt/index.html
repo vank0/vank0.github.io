@@ -1,0 +1,2468 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Fortivs-VBT-1 &mdash; 3D Визуализация, Темпо Тунел и Диагностика</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --card: #131a26;
+      --card-2: #0e1420;
+      --border: #232f44;
+      --text: #eef2f9;
+      --muted: #8ea0bc;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a78bfa;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 1.2rem; font-weight: 800; letter-spacing: -0.02em; }
+    h2 { margin: 0; font-size: 0.96rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-tag {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      vertical-align: middle;
+      letter-spacing: 0.03em;
+    }
+    .sub { color: var(--muted); font-size: 0.82rem; margin-top: 2px; }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 9px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s, border-color 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-primary { background: var(--accent); color: #06131f; border-color: var(--accent); }
+    .btn-danger { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-rec { background: #16a34a; color: #fff; border-color: #16a34a; }
+    .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 7px; }
+    .btn-active { border-color: var(--accent); background: rgba(56, 189, 248, 0.15); color: var(--accent); }
+    .banner {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      background: rgba(245, 158, 11, 0.12);
+      font-size: 0.85rem;
+      line-height: 1.45;
+      display: none;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+    .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .val {
+      margin-top: 4px;
+      font-size: 1.46rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .unit { font-size: 0.8rem; font-weight: 500; color: var(--muted); margin-left: 3px; }
+    .pill {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      background: #1e293b;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .pill.ok { background: rgba(34, 197, 94, 0.16); color: var(--green); }
+    .pill.warn { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+    .pill.err { background: rgba(239, 68, 68, 0.16); color: var(--red); }
+    .pill.info { background: rgba(56, 189, 248, 0.16); color: var(--accent); }
+    canvas {
+      width: 100%;
+      display: block;
+      background: #070b12;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    #view3dCanvas { height: 360px; cursor: grab; touch-action: none; }
+    #view3dCanvas:active { cursor: grabbing; }
+    #lidarCanvas { height: 420px; cursor: grab; touch-action: none; }
+    #lidarCanvas:active { cursor: grabbing; }
+    #tunnelCanvas { height: 280px; touch-action: none; }
+    #chart { height: 155px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    /* v1.6 find: hot/cold from the signal the device hears from this phone */
+    .find-panel { --find-color: var(--muted); flex-basis: 100%; display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-2); }
+    .find-panel[hidden] { display: none; }
+    .find-bars { display: flex; align-items: flex-end; gap: 4px; height: 34px; }
+    .find-bars i { width: 8px; border-radius: 2px; background: var(--border); transition: background-color 0.3s; }
+    .find-bars i:nth-child(1) { height: 20%; } .find-bars i:nth-child(2) { height: 40%; } .find-bars i:nth-child(3) { height: 60%; }
+    .find-bars i:nth-child(4) { height: 80%; } .find-bars i:nth-child(5) { height: 100%; }
+    .find-bars i.on { background: var(--find-color); }
+    .find-text { flex: 1; min-width: 0; }
+    .find-label { font-weight: 600; color: var(--find-color); transition: color 0.3s; }
+    select, input[type="number"] {
+      background: #0d1320;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 9px;
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="number"] { width: 56px; text-align: center; }
+    input[type="range"] { accent-color: var(--accent); vertical-align: middle; }
+    .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .legend { display: flex; gap: 14px; font-size: 0.78rem; color: var(--muted); flex-wrap: wrap; }
+    .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .sim-hud {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      padding: 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .sim-stat-val {
+      font-size: 1.1rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      margin-top: 2px;
+    }
+    .tempo-inputs {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      padding: 4px 8px;
+      border-radius: 9px;
+    }
+    .tempo-inputs span { color: var(--muted); font-weight: 700; }
+    .tempo-inputs input { width: 46px; padding: 4px 5px; font-size: 0.82rem; }
+    .divider { border-top: 1px solid var(--border); padding-top: 10px; }
+    .check-lbl {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>Fortivs-VBT-1<span class="brand-tag">3D TELEMETRY</span></h1>
+        <div class="sub">Пълна 3D визуализация (кватернион + лазер + ROI конус + ускорение), темпо тунел и CSV логер</div>
+      </div>
+      <div class="controls">
+        <a class="btn" href="games3d.html" style="text-decoration:none">Игри</a>
+        <button id="btnConnect" class="btn btn-primary">Свържи Fortivs-VBT</button>
+        <button id="btnDisconnect" class="btn" disabled>Прекъсни</button>
+      </div>
+    </header>
+
+    <div id="unsupportedBanner" class="banner">
+      <strong>Този браузър не поддържа Web Bluetooth.</strong><br />
+      &bull; На <strong>iOS (iPhone/iPad)</strong>: отвори тази страница през <strong>Bluefy &mdash; Web BLE Browser</strong> от App Store.<br />
+      &bull; На <strong>Android / macOS / Windows</strong>: използвай <strong>Google Chrome</strong> или <strong>Microsoft Edge</strong>.
+    </div>
+
+    <!-- Live KPI Strip -->
+    <div class="grid">
+      <div class="card">
+        <div class="lbl">Разстояние (ToF)</div>
+        <div class="val"><span id="vDist">&mdash;</span><span class="unit">mm</span></div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <span id="pRange" class="pill">Несвързан</span>
+          <span id="pMode" class="pill">&mdash;</span>
+        </div>
+      </div>
+      <div class="card">
+        <div class="lbl">Височина (h = d&middot;cos&theta;)</div>
+        <div class="val"><span id="vCorr">&mdash;</span><span class="unit">mm</span></div>
+        <div class="sub">Наклон: <span id="vTilt">&mdash;</span>&deg; (cos&nbsp;<span id="vCos">&mdash;</span>)</div>
+      </div>
+      <div class="card">
+        <div class="lbl">Скорост (Калман)</div>
+        <div class="val"><span id="vVel">0.00</span><span class="unit">m/s</span></div>
+        <div class="sub">Верт. a<sub>z</sub>: <span id="vAcc">0.00</span>&nbsp;m/s&sup2;</div>
+      </div>
+      <div class="card">
+        <div class="lbl">Поток и оптика</div>
+        <div class="val"><span id="vHz">0</span><span class="unit">Hz</span></div>
+        <div class="sub">Сигнал: <span id="vSig">&mdash;</span> MCPS &middot; Пропуски: <span id="vDrop">0</span></div>
+      </div>
+      <div class="card">
+        <div class="lbl">Батерия</div>
+        <div class="val"><span id="vBatt">&mdash;</span><span class="unit">%</span><span id="vChg" class="unit"></span></div>
+        <div class="sub" id="vStatus">BLE: изчаква</div>
+      </div>
+    </div>
+
+    <!-- 3D LIVE SENSOR TWIN -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="row-between">
+        <div>
+          <h2>3D дигитален близнак на сензора</h2>
+          <div class="sub">Влачи с мишка или пръст за въртене на камерата &middot; скрол за мащаб</div>
+        </div>
+        <div class="controls">
+          <button class="btn btn-sm cam-btn btn-active" data-cam="iso">Изометричен</button>
+          <button class="btn btn-sm cam-btn" data-cam="front">Отпред</button>
+          <button class="btn btn-sm cam-btn" data-cam="side">Отстрани</button>
+          <button class="btn btn-sm cam-btn" data-cam="top">Отгоре</button>
+          <button id="btnZeroTop" class="btn btn-sm" disabled>Нулирай Yaw / IMU</button>
+        </div>
+      </div>
+
+      <canvas id="view3dCanvas" width="880" height="360"></canvas>
+
+      <div class="row-between">
+        <div class="legend">
+          <span><span class="dot" style="background: var(--accent);"></span>Лазерен лъч &amp; ROI конус</span>
+          <span><span class="dot" style="background: var(--purple);"></span>Проекция h = d&middot;cos&theta;</span>
+          <span><span class="dot" style="background: var(--amber);"></span>Вектор ускорение a<sub>z</sub></span>
+          <span><span class="dot" style="background: #ef4444;"></span>+X &middot; <span class="dot" style="background: #22c55e;"></span>+Y &middot; <span class="dot" style="background: #38bdf8;"></span>+Z (лазер)</span>
+        </div>
+        <div class="controls">
+          <label class="check-lbl">
+            Мащаб:
+            <input id="slZoom3d" type="range" min="45" max="170" value="100" style="width: 82px;" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- EXPERIMENTAL 3D LIDAR ENVIRONMENT SCANNER -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="row-between">
+        <div>
+          <h2>Експериментален 3D LiDAR скенер на средата</h2>
+          <div class="sub">Дръж сензора в една точка и го върти като фенерче &mdash; реконструира 3D облак от точки и повърхности (препоръчително: <strong>ROI 4&times;4</strong> или <strong>8&times;8</strong>)</div>
+        </div>
+        <div class="controls">
+          <button id="btnLidarScan" class="btn btn-primary btn-sm">Старт LiDAR скан</button>
+          <button id="btnLidarClear" class="btn btn-sm">Изчисти</button>
+          <button id="btnLidarPly" class="btn btn-sm" title="Експортирай 3D облака за Blender / MeshLab">Свали .PLY</button>
+        </div>
+      </div>
+
+      <div class="row-between">
+        <div class="controls">
+          <label class="lbl" for="selLidarStyle">Изглед:</label>
+          <select id="selLidarStyle">
+            <option value="both" selected>Повърхности + Точки</option>
+            <option value="points">Само точки (Point Cloud)</option>
+            <option value="mesh">Само повърхности (Mesh)</option>
+          </select>
+          <label class="lbl" for="selLidarColor">Цвят:</label>
+          <select id="selLidarColor">
+            <option value="height" selected>По височина (Z)</option>
+            <option value="dist">По разстояние (d)</option>
+            <option value="signal">По отражение (MCPS)</option>
+          </select>
+        </div>
+        <div class="controls">
+          <button class="btn btn-sm lidar-cam-btn btn-active" data-lcam="iso">Изометричен</button>
+          <button class="btn btn-sm lidar-cam-btn" data-lcam="top">Отгоре (План)</button>
+          <button class="btn btn-sm lidar-cam-btn" data-lcam="side">Отстрани</button>
+          <button id="btnLidarZero" class="btn btn-sm" disabled>Нулирай Yaw</button>
+        </div>
+      </div>
+
+      <canvas id="lidarCanvas" width="880" height="420"></canvas>
+
+      <div class="row-between">
+        <div class="mono" id="lidarStats">Точки: 0 &middot; Повърхности: 0 &middot; Обхват: &mdash;</div>
+        <div class="controls">
+          <label class="check-lbl">
+            <input id="chkLidarRays" type="checkbox" checked />
+            Активен лъч
+          </label>
+          <label class="check-lbl">
+            Мащаб:
+            <input id="slLidarZoom" type="range" min="35" max="200" value="85" style="width: 82px;" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERACTIVE TEMPO TUNNEL SIMULATOR -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="row-between">
+        <div>
+          <h2>Темпо тунел &mdash; интерактивен симулатор</h2>
+          <div class="sub">Дръж светещото топче вътре във вълнообразния тунел</div>
+        </div>
+        <div class="controls">
+          <button id="btnSimToggle" class="btn btn-primary">Старт темпо</button>
+          <button id="btnSimReset" class="btn btn-sm">Нулирай точки</button>
+        </div>
+      </div>
+
+      <div class="row-between">
+        <div class="controls">
+          <span class="lbl">Темпо (Сп&ndash;Пд&ndash;Вд&ndash;Пг):</span>
+          <div class="tempo-inputs" title="Спускане – Пауза долу – Вдигане – Пауза горе (в секунди)">
+            <input id="tEcc" type="number" min="0.5" max="10" step="0.5" value="3" aria-label="Спускане" />
+            <span>&ndash;</span>
+            <input id="tBot" type="number" min="0" max="6" step="0.5" value="1" aria-label="Пауза долу" />
+            <span>&ndash;</span>
+            <input id="tCon" type="number" min="0.5" max="8" step="0.5" value="1" aria-label="Вдигане" />
+            <span>&ndash;</span>
+            <input id="tTop" type="number" min="0" max="6" step="0.5" value="0.5" aria-label="Пауза горе" />
+          </div>
+          <button class="btn btn-sm preset-btn" data-t="3,1,1,0.5">3&ndash;1&ndash;1&ndash;0.5</button>
+          <button class="btn btn-sm preset-btn" data-t="4,2,1,0">4&ndash;2&ndash;1&ndash;0</button>
+          <button class="btn btn-sm preset-btn" data-t="2,0,1,0">2&ndash;0&ndash;1&ndash;0</button>
+          <button class="btn btn-sm preset-btn" data-t="3,2,2,1">3&ndash;2&ndash;2&ndash;1</button>
+        </div>
+      </div>
+
+      <div class="sim-hud">
+        <div>
+          <div class="lbl">Текуща фаза</div>
+          <div id="simPhase" class="sim-stat-val" style="color: var(--accent);">Готов</div>
+        </div>
+        <div>
+          <div class="lbl">Темпо коуч</div>
+          <div id="simCoach" class="sim-stat-val" style="color: var(--muted);">Изчаква</div>
+        </div>
+        <div>
+          <div class="lbl">Повторения (лазер)</div>
+          <div id="simReps" class="sim-stat-val">0</div>
+          <div id="simLastRom" class="mono" style="font-size: 0.72rem;">Среда: не е мината</div>
+        </div>
+        <div>
+          <div class="lbl">В тунела (точност)</div>
+          <div id="simAcc" class="sim-stat-val">&mdash;</div>
+        </div>
+        <div>
+          <div class="lbl">Калибриран ход</div>
+          <div id="simRangeLbl" class="sim-stat-val mono" style="font-size: 0.92rem; color: var(--text);">150&ndash;650 mm</div>
+        </div>
+      </div>
+
+      <canvas id="tunnelCanvas" width="880" height="280"></canvas>
+
+      <div class="row-between">
+        <div class="controls">
+          <button id="btnCalBottom" class="btn btn-sm">Задай ДОЛУ (0%)</button>
+          <button id="btnCalTop" class="btn btn-sm">Задай ГОРЕ (100%)</button>
+          <button id="btnCalDefault" class="btn btn-sm">По подразбиране</button>
+        </div>
+        <div class="controls">
+          <label class="check-lbl">
+            Ширина тунел:
+            <input id="slTolerance" type="range" min="6" max="24" value="13" style="width: 78px;" />
+            <span id="tolVal" class="mono">&plusmn;13%</span>
+          </label>
+          <label class="check-lbl">
+            <input id="chkAudio" type="checkbox" checked />
+            Звук (метроном)
+          </label>
+          <label class="check-lbl">
+            <input id="chkInvert" type="checkbox" />
+            Обърни посоката
+          </label>
+          <label class="check-lbl" title="Включи, когато местиш самата платка (скрипец/щанга). Изключи, когато платката стои на бюрото и местиш ръка над нея.">
+            <input id="chkImuFusion" type="checkbox" />
+            IMU фузия (движа платката)
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Raw Oscilloscope + Gap Bridge -->
+    <div class="card">
+      <div class="row-between" style="margin-bottom: 8px;">
+        <div class="lbl">Суров сигнал + математически мост (дупки &le; 350 ms)</div>
+        <div class="legend">
+          <span><span class="dot" style="background: var(--accent);"></span>Лазер (реален)</span>
+          <span><span class="dot" style="background: var(--green);"></span>Мост (Калман/Ермит &middot; <span id="vBridged">0</span>)</span>
+          <span><span class="dot" style="background: var(--amber);"></span>Ускорение (m/s&sup2;)</span>
+        </div>
+      </div>
+      <canvas id="chart" width="880" height="155"></canvas>
+    </div>
+
+    <!-- Sensor Controls & CSV Recording -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="row-between">
+        <div class="controls">
+          <label class="lbl" for="selMode">Режим:</label>
+          <select id="selMode" disabled>
+            <option value="3" selected>Auto (Short 50 Hz &harr; Long 28 Hz)</option>
+            <option value="0">Short (50 Hz &middot; до 1.3 m)</option>
+            <option value="1">Medium (30 Hz &middot; до 2.5 m)</option>
+            <option value="2">Long (28 Hz &middot; до 3.8 m)</option>
+          </select>
+          <label class="lbl" for="selRoi">ROI (Short/ръчен):</label>
+          <select id="selRoi" disabled>
+            <option value="4">4&times;4 (~15&deg; тесен)</option>
+            <option value="8" selected>8&times;8 (~19&deg; баланс)</option>
+            <option value="12">12&times;12 (~23&deg;)</option>
+            <option value="16">16&times;16 (27&deg; пълен)</option>
+          </select>
+          <button id="btnApply" class="btn btn-sm" disabled>Приложи</button>
+        </div>
+        <div class="controls">
+          <button id="btnZero" class="btn btn-sm" disabled>Нулирай IMU</button>
+          <button id="btnFind" class="btn btn-sm" disabled title="Пищи и мига, докато не почукаш устройството. По-често, колкото си по-близо">Намери</button>
+          <button id="btnSleep" class="btn btn-sm" disabled title="Приспива устройството. Събужда се при разклащане, USB или RESET.">Изключи</button>
+        </div>
+        <div id="findPanel" class="find-panel" hidden>
+          <div class="find-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="find-text">
+            <div id="findLabel" class="find-label" aria-live="polite">Чакам сигнал…</div>
+            <div class="mono"><span id="findRssi">&mdash;</span> dBm &middot; бип на <span id="findGap">&mdash;</span> ms</div>
+          </div>
+          <button id="btnFindStop" class="btn btn-sm">Спри</button>
+        </div>
+      </div>
+
+      <div class="row-between divider">
+        <div class="controls">
+          <button id="btnRec" class="btn btn-rec btn-sm" disabled>Старт CSV запис</button>
+          <span id="recInfo" class="mono">0 проби записани</span>
+        </div>
+        <div class="mono" id="wakeInfo">Wake Lock: неактивен</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const VBT_SERVICE_UUID     = '76627400-1fb5-459e-8fcc-c5c9c331914b';
+    const VBT_SAMPLE_CHAR_UUID = '76627401-1fb5-459e-8fcc-c5c9c331914b';
+    const VBT_CTRL_CHAR_UUID   = '76627402-1fb5-459e-8fcc-c5c9c331914b';
+    const VBT_EVENT_CHAR_UUID  = '76627404-1fb5-459e-8fcc-c5c9c331914b';
+
+    const RANGE_LABELS = {
+      0: ['OK', 'ok'],
+      1: ['Sigma Fail', 'warn'],
+      2: ['Слаб сигнал', 'warn'],
+      4: ['Извън обхват', 'warn'],
+      7: ['Wrap грешка', 'warn'],
+      13: ['Под 4 cm', 'warn'],
+      255: ['Няма ToF', 'err']
+    };
+
+    const ROI_FOV_DEG = { 4: 15, 8: 19, 12: 23, 16: 27 };
+    const $ = id => document.getElementById(id);
+
+    // =========================================================================
+    // Quaternion & 3D Vector Math
+    // =========================================================================
+    function quatToMatrix3(w, x, y, z) {
+      const xx = x * x, yy = y * y, zz = z * z;
+      const xy = x * y, xz = x * z, yz = y * z;
+      const wx = w * x, wy = w * y, wz = w * z;
+      return [
+        1 - 2 * (yy + zz), 2 * (xy - wz),     2 * (xz + wy),
+        2 * (xy + wz),     1 - 2 * (xx + zz), 2 * (yz - wx),
+        2 * (xz - wy),     2 * (yz + wx),     1 - 2 * (xx + yy)
+      ];
+    }
+
+    function mulMat3Vec(m, v) {
+      return [
+        m[0] * v[0] + m[1] * v[1] + m[2] * v[2],
+        m[3] * v[0] + m[4] * v[1] + m[5] * v[2],
+        m[6] * v[0] + m[7] * v[1] + m[8] * v[2]
+      ];
+    }
+
+    function quatToEulerDeg(w, x, y, z) {
+      const sinr = 2 * (w * x + y * z);
+      const cosr = 1 - 2 * (x * x + y * y);
+      const roll = Math.atan2(sinr, cosr) * 180 / Math.PI;
+
+      const sinp = 2 * (w * y - z * x);
+      const pitch = (Math.abs(sinp) >= 1 ? Math.sign(sinp) * Math.PI / 2 : Math.asin(sinp)) * 180 / Math.PI;
+
+      const siny = 2 * (w * z + x * y);
+      const cosy = 1 - 2 * (y * y + z * z);
+      const yaw = Math.atan2(siny, cosy) * 180 / Math.PI;
+      return { roll, pitch, yaw };
+    }
+
+    function vecSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+    function vecCross(a, b) {
+      return [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0]
+      ];
+    }
+    function vecDot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function vecNorm(a) {
+      const l = Math.hypot(a[0], a[1], a[2]) || 1;
+      return [a[0] / l, a[1] / l, a[2] / l];
+    }
+
+    // =========================================================================
+    // 1D Kalman Filter (position mm, velocity mm/s)
+    // =========================================================================
+    const kf = {
+      init: false,
+      x: 400,
+      v: 0,
+      p00: 1000,
+      p01: 0,
+      p11: 1000,
+      lastTsMs: null,
+      outlierStreak: 0,
+
+      reset(posMm) {
+        this.x = posMm;
+        this.v = 0;
+        this.p00 = 100;
+        this.p01 = 0;
+        this.p11 = 400;
+        this.init = true;
+        this.outlierStreak = 0;
+      },
+
+      step(tsMs, measMm, valid, signalMcps, linAccMs2, useImu) {
+        if (this.lastTsMs === null) {
+          this.lastTsMs = tsMs;
+          if (valid) this.reset(measMm);
+          return { x: this.x, v: this.v };
+        }
+        let dt = (tsMs - this.lastTsMs) / 1000;
+        this.lastTsMs = tsMs;
+        if (dt <= 0.002 || dt > 0.25) dt = 0.02;
+
+        if (!this.init) {
+          if (valid) this.reset(measMm);
+          return { x: this.x, v: this.v };
+        }
+
+        const aMm = useImu ? (linAccMs2 * 1000) : 0;
+        this.x += this.v * dt + 0.5 * aMm * dt * dt;
+        this.v += aMm * dt;
+
+        const sigmaA = useImu ? 1800 : 3200;
+        const q = sigmaA * sigmaA;
+        const dt2 = dt * dt;
+        const dt3 = dt2 * dt;
+        const dt4 = dt2 * dt2;
+
+        const p00 = this.p00 + 2 * dt * this.p01 + dt2 * this.p11 + 0.25 * dt4 * q;
+        const p01 = this.p01 + dt * this.p11 + 0.5 * dt3 * q;
+        const p11 = this.p11 + dt2 * q;
+        this.p00 = p00;
+        this.p01 = p01;
+        this.p11 = p11;
+
+        if (!valid) {
+          this.v *= 0.92;
+          return { x: this.x, v: this.v };
+        }
+
+        const innov = measMm - this.x;
+        if (Math.abs(innov) > 450 && this.outlierStreak < 2) {
+          this.outlierStreak++;
+          return { x: this.x, v: this.v };
+        }
+        this.outlierStreak = 0;
+
+        const r = signalMcps < 2.5 ? 180 : 36;
+        const S = this.p00 + r;
+        const K0 = this.p00 / S;
+        const K1 = this.p01 / S;
+
+        this.x += K0 * innov;
+        this.v += K1 * innov;
+
+        const np00 = (1 - K0) * this.p00;
+        const np01 = (1 - K0) * this.p01;
+        const np11 = this.p11 - K1 * this.p01;
+        this.p00 = np00;
+        this.p01 = np01;
+        this.p11 = np11;
+
+        return { x: this.x, v: this.v };
+      }
+    };
+
+    // =========================================================================
+    // Live Sensor Telemetry State (shared by KPIs, 3D Twin, Tempo Tunnel, Chart)
+    // =========================================================================
+    const live = {
+      qw: 1, qx: 0, qy: 0, qz: 0,
+      rollDeg: 0, pitchDeg: 0, yawDeg: 0,
+      cosTheta: 1, tiltDeg: 0,
+      distMm: 650,
+      corrMm: 650,
+      validRange: true,
+      isBridge: false,
+      rangeStatus: 0,
+      signalMcps: 8.0,
+      accMs2: 0,
+      velMs: 0,
+      roiSize: 8,
+      hwMode: 0,
+      isAuto: true
+    };
+
+    let bleDevice = null;
+    let sampleChar = null;
+    let ctrlChar = null;
+    let eventChar = null;   // v1.6: find status (type 2); subscribed only during a find
+    let wakeLock = null;
+    let isBleConnected = false;
+
+    let lastSeq16 = null;
+    let unwrappedSeq = 0;
+    let droppedCount = 0;
+    let hzWindow = [];
+    let recording = false;
+    let recordedRows = [];
+
+    let latestValidDistMm = null;
+    let latestFilteredMm = 400;
+
+    const MAX_PTS = 200;
+    const MAX_GAP_MS = 350;
+    const traceHistory = [];
+    let gapState = null;
+    let bridgedGapCount = 0;
+
+    function cubicHermite(s, x0, v0, x1, v1, T) {
+      const s2 = s * s;
+      const s3 = s2 * s;
+      const h00 =  2 * s3 - 3 * s2 + 1;
+      const h10 =      s3 - 2 * s2 + s;
+      const h01 = -2 * s3 + 3 * s2;
+      const h11 =      s3 -     s2;
+      return h00 * x0 + h10 * (T * v0) + h01 * x1 + h11 * (T * v1);
+    }
+
+    if (!navigator.bluetooth) {
+      $('unsupportedBanner').style.display = 'block';
+      $('btnConnect').disabled = true;
+    }
+
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator)) return;
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        $('wakeInfo').textContent = 'Wake Lock: активен';
+        wakeLock.addEventListener('release', () => {
+          $('wakeInfo').textContent = 'Wake Lock: освободен';
+        });
+      } catch (_) {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) { wakeLock.release(); wakeLock = null; }
+    }
+
+    function setConnectedUi(connected) {
+      isBleConnected = connected;
+      if (connected) sim.usingPointer = false;
+      $('btnConnect').disabled = connected;
+      $('btnDisconnect').disabled = !connected;
+      $('selMode').disabled = !connected;
+      $('selRoi').disabled = !connected;
+      $('btnApply').disabled = !connected;
+      $('btnZero').disabled = !connected;
+      $('btnZeroTop').disabled = !connected;
+      $('btnLidarZero').disabled = !connected;
+      $('btnFind').disabled = !connected;
+      $('btnSleep').disabled = !connected;
+      $('btnRec').disabled = !connected;
+      $('vStatus').textContent = connected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'BLE: прекъснат';
+      if (!connected) {
+        endFindUi(null);
+        $('vBatt').textContent = '—';
+        $('vChg').textContent = '';
+        $('pRange').textContent = 'Несвързан';
+        $('pRange').className = 'pill';
+        $('pMode').textContent = '—';
+        $('pMode').className = 'pill';
+      }
+    }
+
+    async function connectBle() {
+      try {
+        $('vStatus').textContent = 'BLE: сканиране…';
+        bleDevice = await navigator.bluetooth.requestDevice({
+          filters: [{ services: [VBT_SERVICE_UUID] }],
+          optionalServices: ['battery_service']
+        });
+
+        bleDevice.addEventListener('gattserverdisconnected', () => {
+          setConnectedUi(false);
+          releaseWakeLock();
+        });
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(VBT_SERVICE_UUID);
+        sampleChar = await service.getCharacteristic(VBT_SAMPLE_CHAR_UUID);
+        ctrlChar   = await service.getCharacteristic(VBT_CTRL_CHAR_UUID);
+        try {
+          eventChar = await service.getCharacteristic(VBT_EVENT_CHAR_UUID);
+          eventChar.addEventListener('characteristicvaluechanged', onFindEvent);
+        } catch (_) { eventChar = null; }
+
+        lastSeq16 = null;
+        unwrappedSeq = 0;
+        droppedCount = 0;
+        bridgedGapCount = 0;
+        gapState = null;
+        traceHistory.length = 0;
+        hzWindow = [];
+        kf.init = false;
+        kf.lastTsMs = null;
+        $('vDrop').textContent = '0';
+        $('vBridged').textContent = '0';
+
+        await sampleChar.startNotifications();
+        sampleChar.addEventListener('characteristicvaluechanged', onSample);
+        // The device forgets mode/ROI when it sleeps (v1.5): send what the page shows.
+        await sendCtrl([0x02, Number($('selMode').value), Number($('selRoi').value)]).catch(() => {});
+
+        try {
+          const battSvc = await server.getPrimaryService('battery_service');
+          const battChar = await battSvc.getCharacteristic('battery_level');
+          const v = await battChar.readValue();
+          $('vBatt').textContent = v.getUint8(0);
+          await battChar.startNotifications();
+          battChar.addEventListener('characteristicvaluechanged', e => {
+            $('vBatt').textContent = e.target.value.getUint8(0);
+          });
+        } catch (_) {}
+
+        setConnectedUi(true);
+        await requestWakeLock();
+      } catch (err) {
+        $('vStatus').textContent = 'Грешка: ' + (err.message || err);
+      }
+    }
+
+    function onSample(event) {
+      const dv = event.target.value;
+      if (dv.byteLength < 20) return;
+
+      // Parse Fortivs-VBT-1 v1.2 20-byte packet
+      const seq16        = dv.getUint16(0, true);
+      const timestampMs  = dv.getUint32(2, true);
+      const distMm       = dv.getUint16(6, true);
+      const linAccZMg    = dv.getInt16(8, true);
+      const qx           = dv.getInt16(10, true) / 32767;
+      const qy           = dv.getInt16(12, true) / 32767;
+      const qz           = dv.getInt16(14, true) / 32767;
+      const qw           = Math.sqrt(Math.max(0, 1 - qx * qx - qy * qy - qz * qz));
+      const signalMcps   = dv.getUint8(16) / 4;
+      const rangeStatus  = dv.getUint8(17);
+      const flags        = dv.getUint8(18);
+      const roiSize      = dv.getUint8(19) || 8;
+
+      const chgText = (flags & 0x80) ? ' · зарежда' : ''; // bit7 = charging
+      if ($('vChg').textContent !== chgText) $('vChg').textContent = chgText;
+
+      // Unwrap 16-bit sequence number & track drops
+      if (lastSeq16 === null) {
+        unwrappedSeq = seq16;
+      } else {
+        const delta = (seq16 - lastSeq16) & 0xFFFF;
+        if (delta > 1 && delta < 32768) droppedCount += (delta - 1);
+        unwrappedSeq += delta;
+      }
+      lastSeq16 = seq16;
+
+      const now = performance.now();
+      hzWindow.push(now);
+      while (hzWindow.length && now - hzWindow[0] > 1000) hzWindow.shift();
+
+      // Orientation derived from unit quaternion
+      const laserZWorld = 1 - 2 * (qx * qx + qy * qy);
+      const cosTheta = Math.min(1, Math.abs(laserZWorld));
+      const tiltDeg = Math.acos(cosTheta) * 180 / Math.PI;
+      const euler = quatToEulerDeg(qw, qx, qy, qz);
+
+      const validRange = (flags & 0x04) !== 0 && distMm !== 0xFFFF;
+      const corrMm = validRange ? distMm * cosTheta : null;
+      const accMs2 = linAccZMg * 0.00980665;
+
+      // Auto-match IMU vertical acceleration sign to laser orientation (laserZWorld >= 0 => facing UP)
+      const accelSign = (laserZWorld >= 0) ? -1 : 1;
+      const useImu = $('chkImuFusion').checked;
+      const res = kf.step(timestampMs, corrMm, validRange, signalMcps, accelSign * accMs2, useImu);
+      if (validRange) latestValidDistMm = Math.round(corrMm);
+      latestFilteredMm = res.x;
+
+      // Short-gap mathematical bridge (<= 350 ms)
+      let filledMm = null;
+      let isBridge = false;
+
+      if (validRange) {
+        filledMm = Math.round(corrMm);
+        if (gapState) {
+          const gapDurMs = timestampMs - gapState.startTsMs;
+          if (gapDurMs > 0 && gapDurMs <= MAX_GAP_MS && gapState.samples.length > 0) {
+            const T = gapDurMs / 1000;
+            const x1 = corrMm;
+            const v1 = res.v;
+            for (const pt of gapState.samples) {
+              const s = Math.max(0, Math.min(1, (pt.tsMs - gapState.startTsMs) / gapDurMs));
+              pt.filledMm = Math.round(cubicHermite(s, gapState.x0, gapState.v0, x1, v1, T));
+              pt.isBridge = true;
+            }
+            bridgedGapCount++;
+            $('vBridged').textContent = String(bridgedGapCount);
+          } else {
+            for (const pt of gapState.samples) {
+              pt.filledMm = null;
+              pt.isBridge = false;
+            }
+          }
+          gapState = null;
+        }
+      } else if (kf.init) {
+        if (!gapState) {
+          gapState = { startTsMs: timestampMs, x0: res.x, v0: res.v, samples: [] };
+        }
+        const elapsedGapMs = timestampMs - gapState.startTsMs;
+        if (elapsedGapMs <= MAX_GAP_MS) {
+          filledMm = Math.round(res.x);
+          isBridge = true;
+        } else {
+          for (const pt of gapState.samples) {
+            pt.filledMm = null;
+            pt.isBridge = false;
+          }
+          gapState.samples.length = 0;
+        }
+      }
+
+      const ptObj = {
+        tsMs: timestampMs,
+        rawMm: validRange ? Math.round(corrMm) : null,
+        filledMm,
+        isBridge,
+        accMs2
+      };
+      if (gapState && isBridge) gapState.samples.push(ptObj);
+
+      // Update live shared state for 3D visualizer
+      live.qw = qw; live.qx = qx; live.qy = qy; live.qz = qz;
+      live.rollDeg = euler.roll;
+      live.pitchDeg = euler.pitch;
+      live.yawDeg = euler.yaw;
+      live.cosTheta = cosTheta;
+      live.tiltDeg = tiltDeg;
+      live.validRange = validRange;
+      live.isBridge = isBridge;
+      live.rangeStatus = rangeStatus;
+      live.signalMcps = signalMcps;
+      live.accMs2 = accMs2;
+      live.velMs = res.v / 1000;
+      live.roiSize = roiSize;
+      live.hwMode = (flags >> 4) & 0x03;
+      live.isAuto = (flags & 0x40) !== 0;
+      if (validRange) {
+        live.distMm = distMm;
+        live.corrMm = Math.round(corrMm);
+      } else if (isBridge && filledMm !== null) {
+        live.distMm = Math.round(filledMm / Math.max(0.2, cosTheta));
+        live.corrMm = filledMm;
+      } else if (distMm !== 0xFFFF) {
+        live.distMm = distMm;
+      }
+
+      // Update KPI DOM
+      $('vDist').textContent = validRange ? distMm : (isBridge ? '~' + live.distMm : 'ERR');
+      $('vCorr').textContent = validRange ? Math.round(corrMm) : (isBridge ? '~' + filledMm : '—');
+      $('vTilt').textContent = tiltDeg.toFixed(1);
+      $('vCos').textContent  = cosTheta.toFixed(3);
+      $('vVel').textContent  = live.velMs.toFixed(2);
+      $('vAcc').textContent  = accMs2.toFixed(2);
+      $('vSig').textContent  = signalMcps.toFixed(1);
+      $('vHz').textContent   = hzWindow.length;
+      $('vDrop').textContent = droppedCount;
+
+      if (!validRange && isBridge) {
+        $('pRange').textContent = 'Мост (≤350 ms)';
+        $('pRange').className = 'pill info';
+      } else {
+        const [txt, cls] = RANGE_LABELS[rangeStatus] || ['Код ' + rangeStatus, 'warn'];
+        $('pRange').textContent = txt;
+        $('pRange').className = 'pill ' + cls;
+      }
+
+      const hwNames = ['SHORT 50 Hz', 'MED 30 Hz', 'LONG 28 Hz'];
+      $('pMode').textContent = (live.isAuto ? 'AUTO → ' : '') + (hwNames[live.hwMode] || '?') + ' · ' + roiSize + '×' + roiSize;
+      $('pMode').className = 'pill ' + (live.hwMode === 0 ? 'ok' : 'warn');
+
+      traceHistory.push(ptObj);
+      if (traceHistory.length > MAX_PTS) traceHistory.shift();
+      drawRawChart();
+
+      // Feed valid measurements into Experimental 3D LiDAR Map when scanning
+      if (lidar.scanning && validRange && distMm >= 50 && distMm <= 3900) {
+        const Rm = quatToMatrix3(qw, qx, qy, qz);
+        const dir = mulMat3Vec(Rm, [0, 0, 1]);
+        const dM = distMm / 1000;
+        lidarAddPoint(dir[0] * dM, dir[1] * dM, dir[2] * dM, dM, signalMcps);
+      }
+
+      if (recording) {
+        recordedRows.push([
+          unwrappedSeq, timestampMs, distMm === 0xFFFF ? '' : distMm,
+          validRange ? Math.round(corrMm) : (isBridge ? filledMm : ''),
+          linAccZMg, euler.roll.toFixed(2), euler.pitch.toFixed(2), euler.yaw.toFixed(2),
+          cosTheta.toFixed(4), signalMcps.toFixed(2), rangeStatus, flags, roiSize
+        ].join(','));
+        $('recInfo').textContent = recordedRows.length + ' проби записани';
+      }
+    }
+
+    // =========================================================================
+    // 3D LIVE SENSOR TWIN RENDERER (Pure HTML5 Canvas 3D Engine, 60 FPS, Zero CDN)
+    // =========================================================================
+    const cam3d = {
+      azim: -0.68,   // radians around Z
+      elev: 0.42,    // radians elevation
+      dist: 3.1,
+      zoom: 1.0,
+      dragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    // Build Fortivs-VBT-1 Hex Dumbbell octagonal stealth enclosure mesh in local body coordinates
+    // X = length (0.44), Y = width (0.30), Z = height (0.11); laser window on +Z top face
+    function buildHexEnclosure() {
+      const lx = 0.22, ly = 0.15, ch = 0.055, hz = 0.055;
+      const ring = [
+        [ lx - ch,  ly], [ lx,  ly - ch],
+        [ lx, -ly + ch], [ lx - ch, -ly],
+        [-lx + ch, -ly], [-lx, -ly + ch],
+        [-lx,  ly - ch], [-lx + ch,  ly]
+      ];
+      const topVerts = ring.map(([x, y]) => [x, y,  hz]);
+      const botVerts = ring.map(([x, y]) => [x, y, -hz]);
+
+      const faces = [];
+      // Top cap (+Z)
+      faces.push({ pts: topVerts, color: [36, 48, 68], stroke: 'rgba(148,163,184,0.45)' });
+      // Bottom cap (-Z)
+      faces.push({ pts: [...botVerts].reverse(), color: [20, 27, 40], stroke: 'rgba(100,116,139,0.35)' });
+      // 8 side bevel faces
+      for (let i = 0; i < 8; i++) {
+        const j = (i + 1) % 8;
+        const isUsbFace = (i === 1); // +X short side has USB-C port
+        faces.push({
+          pts: [botVerts[i], botVerts[j], topVerts[j], topVerts[i]],
+          color: isUsbFace ? [52, 66, 90] : [27, 37, 54],
+          stroke: 'rgba(148,163,184,0.32)'
+        });
+      }
+      // Silver USB-C port bezel on +X face
+      faces.push({
+        pts: [
+          [lx + 0.004, -0.042, -0.018],
+          [lx + 0.004,  0.042, -0.018],
+          [lx + 0.004,  0.042,  0.018],
+          [lx + 0.004, -0.042,  0.018]
+        ],
+        color: [185, 198, 218],
+        stroke: '#e2e8f0'
+      });
+
+      // White contrast optical ring on top (+Z)
+      const ringN = 14;
+      const optRing = [];
+      const optInner = [];
+      for (let i = 0; i < ringN; i++) {
+        const a = (i / ringN) * Math.PI * 2;
+        optRing.push([Math.cos(a) * 0.072, Math.sin(a) * 0.072, hz + 0.003]);
+        optInner.push([Math.cos(a) * 0.042, Math.sin(a) * 0.042, hz + 0.005]);
+      }
+      faces.push({ pts: optRing,  color: [226, 232, 240], stroke: '#ffffff', noShade: true });
+      faces.push({ pts: optInner, color: [10, 14, 24],    stroke: '#38bdf8', noShade: true });
+
+      return faces;
+    }
+
+    const ENCLOSURE_FACES = buildHexEnclosure();
+
+    function project3d(p, camPos, right, up, fwd, W, H, focal) {
+      const rel = vecSub(p, camPos);
+      const cx = vecDot(rel, right);
+      const cy = vecDot(rel, up);
+      const cz = vecDot(rel, fwd);
+      if (cz <= 0.15) return null;
+      return {
+        x: W * 0.5 + (cx / cz) * focal,
+        y: H * 0.54 - (cy / cz) * focal,
+        z: cz
+      };
+    }
+
+    function draw3dView(nowMs) {
+      const canvas = $('view3dCanvas');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = canvas.clientWidth || 880;
+      const cssH = canvas.clientHeight || 360;
+      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const W = cssW, H = cssH;
+
+      // Deep radial studio backdrop
+      const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.5, W * 0.65);
+      bgGrad.addColorStop(0, '#0f1728');
+      bgGrad.addColorStop(1, '#060911');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Demo animation when BLE not yet connected
+      let qw = live.qw, qx = live.qx, qy = live.qy, qz = live.qz;
+      let distM = Math.max(0.06, Math.min(2.6, live.distMm / 1000));
+      let accMs2 = live.accMs2;
+      let roi = live.roiSize;
+      let valid = live.validRange;
+      let bridge = live.isBridge;
+      let sig = live.signalMcps;
+      let rollDeg = live.rollDeg, pitchDeg = live.pitchDeg, yawDeg = live.yawDeg;
+
+      if (!isBleConnected) {
+        const t = nowMs * 0.001;
+        const r = Math.sin(t * 0.9) * 0.24;
+        const p = Math.cos(t * 0.7) * 0.28;
+        const y = t * 0.35;
+        const cr = Math.cos(r / 2), sr = Math.sin(r / 2);
+        const cp = Math.cos(p / 2), sp = Math.sin(p / 2);
+        const cy = Math.cos(y / 2), sy = Math.sin(y / 2);
+        qw = cr * cp * cy + sr * sp * sy;
+        qx = sr * cp * cy - cr * sp * sy;
+        qy = cr * sp * cy + sr * cp * sy;
+        qz = cr * cp * sy - sr * sp * cy;
+        rollDeg = r * 180 / Math.PI;
+        pitchDeg = p * 180 / Math.PI;
+        yawDeg = ((y * 180 / Math.PI + 180) % 360) - 180;
+        distM = 0.85 + 0.35 * Math.sin(t * 1.4);
+        accMs2 = 2.8 * Math.cos(t * 1.4);
+        roi = 8;
+        valid = true;
+        bridge = false;
+        sig = 8.4;
+      }
+
+      const R = quatToMatrix3(qw, qx, qy, qz);
+      const laserDir = mulMat3Vec(R, [0, 0, 1]);
+      const cosT = Math.min(1, Math.abs(laserDir[2]));
+      const hM = distM * cosT;
+
+      // Camera basis (world Z is UP, target slightly above sensor so beam is centered nicely)
+      const lookAt = [0, 0, Math.min(0.75, distM * 0.35) * (laserDir[2] >= 0 ? 1 : -1)];
+      const camD = cam3d.dist / cam3d.zoom;
+      const camPos = [
+        lookAt[0] + camD * Math.cos(cam3d.elev) * Math.cos(cam3d.azim),
+        lookAt[1] + camD * Math.cos(cam3d.elev) * Math.sin(cam3d.azim),
+        lookAt[2] + camD * Math.sin(cam3d.elev)
+      ];
+      const fwd   = vecNorm(vecSub(lookAt, camPos));
+      const worldUp = Math.abs(fwd[2]) > 0.98 ? [0, 1, 0] : [0, 0, 1];
+      const right = vecNorm(vecCross(fwd, worldUp));
+      const up    = vecCross(right, fwd);
+      const focal = Math.min(W, H) * 1.05;
+
+      const proj = pt => project3d(pt, camPos, right, up, fwd, W, H, focal);
+
+      function drawSeg(a, b, stroke, lw = 1.5, dash = []) {
+        const pa = proj(a), pb = proj(b);
+        if (!pa || !pb) return;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lw;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 1. World Reference Grid on Z = 0 plane (sensor level plane)
+      const gridHalf = 1.25, step = 0.25;
+      for (let g = -gridHalf; g <= gridHalf + 0.001; g += step) {
+        const isCenter = Math.abs(g) < 0.001;
+        const col = isCenter ? 'rgba(148, 163, 184, 0.24)' : 'rgba(148, 163, 184, 0.09)';
+        drawSeg([g, -gridHalf, 0], [g, gridHalf, 0], col, isCenter ? 1.2 : 1);
+        drawSeg([-gridHalf, g, 0], [gridHalf, g, 0], col, isCenter ? 1.2 : 1);
+      }
+
+      // 2. Volumetric Laser Cone & Target Footprint Disc
+      const fovDeg = ROI_FOV_DEG[roi] || 19;
+      const halfAngleRad = (fovDeg * 0.5) * Math.PI / 180;
+      const hitPt = [laserDir[0] * distM, laserDir[1] * distM, laserDir[2] * distM];
+      const lensOrigin = mulMat3Vec(R, [0, 0, 0.058]);
+      const coneRadius = distM * Math.tan(halfAngleRad);
+      const footDiamCm = Math.round(coneRadius * 200);
+
+      // Basis vectors perpendicular to laser beam for the circular footprint
+      const bx = mulMat3Vec(R, [1, 0, 0]);
+      const by = mulMat3Vec(R, [0, 1, 0]);
+
+      const beamRgb = valid ? '56, 189, 248'
+        : (bridge ? '34, 197, 94'
+        : (live.rangeStatus === 7 || live.rangeStatus === 2 ? '245, 158, 11' : '239, 68, 68'));
+
+      const coneSegs = 20;
+      const footPts3d = [];
+      for (let i = 0; i < coneSegs; i++) {
+        const a = (i / coneSegs) * Math.PI * 2;
+        const ca = Math.cos(a) * coneRadius;
+        const sa = Math.sin(a) * coneRadius;
+        footPts3d.push([
+          hitPt[0] + bx[0] * ca + by[0] * sa,
+          hitPt[1] + bx[1] * ca + by[1] * sa,
+          hitPt[2] + bx[2] * ca + by[2] * sa
+        ]);
+      }
+
+      // Translucent cone sides
+      const pOrigin = proj(lensOrigin);
+      const footPts2d = footPts3d.map(proj);
+      if (pOrigin) {
+        for (let i = 0; i < coneSegs; i++) {
+          const j = (i + 1) % coneSegs;
+          const p1 = footPts2d[i], p2 = footPts2d[j];
+          if (!p1 || !p2) continue;
+          ctx.fillStyle = `rgba(${beamRgb}, 0.06)`;
+          ctx.beginPath();
+          ctx.moveTo(pOrigin.x, pOrigin.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.lineTo(p2.x, p2.y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // 4 subtle cone edge rays
+        for (let i = 0; i < coneSegs; i += 5) {
+          drawSeg(lensOrigin, footPts3d[i], `rgba(${beamRgb}, 0.28)`, 1);
+        }
+      }
+
+      // Target footprint disc
+      if (footPts2d.every(Boolean)) {
+        ctx.fillStyle = `rgba(${beamRgb}, 0.16)`;
+        ctx.strokeStyle = `rgba(${beamRgb}, 0.85)`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        footPts2d.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Core laser center ray
+      drawSeg(lensOrigin, hitPt, `rgba(${beamRgb}, 0.95)`, 2.2, bridge ? [5, 4] : []);
+
+      // Glowing hit dot
+      const pHit = proj(hitPt);
+      if (pHit) {
+        ctx.fillStyle = `rgb(${beamRgb})`;
+        ctx.beginPath();
+        ctx.arc(pHit.x, pHit.y, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 3. Cosine-Correction Triangle (shows h = d * cos(theta) whenever tilted > 3 deg)
+      const tiltNow = Math.acos(cosT) * 180 / Math.PI;
+      if (tiltNow > 3.0) {
+        const horizProj = [hitPt[0], hitPt[1], 0];
+        drawSeg(hitPt, horizProj, 'rgba(167, 139, 250, 0.85)', 1.8, [5, 4]);
+        drawSeg([0, 0, 0], horizProj, 'rgba(167, 139, 250, 0.45)', 1.2, [3, 4]);
+        const midPlumb = proj([hitPt[0], hitPt[1], hitPt[2] * 0.5]);
+        if (midPlumb) {
+          ctx.fillStyle = '#c4b5fd';
+          ctx.font = '600 11px ui-monospace, monospace';
+          ctx.fillText('h=' + Math.round(hM * 1000) + 'mm', midPlumb.x + 6, midPlumb.y);
+        }
+      }
+
+      // 4. Shaded 3D Fortivs-VBT-1 Hex Enclosure (Painter's algorithm depth sort)
+      const lightDir = vecNorm([0.5, -0.4, 0.85]);
+      const renderFaces = [];
+      for (const f of ENCLOSURE_FACES) {
+        const wPts = f.pts.map(v => mulMat3Vec(R, v));
+        const p2 = wPts.map(proj);
+        if (p2.some(p => !p)) continue;
+
+        const avgZ = p2.reduce((s, p) => s + p.z, 0) / p2.length;
+        let col = f.color;
+        if (!f.noShade && wPts.length >= 3) {
+          const n = vecNorm(vecCross(vecSub(wPts[1], wPts[0]), vecSub(wPts[2], wPts[0])));
+          const diff = Math.max(0, vecDot(n, lightDir));
+          const shade = 0.48 + 0.65 * diff;
+          col = f.color.map(c => Math.min(255, Math.round(c * shade)));
+        }
+        renderFaces.push({ p2, avgZ, col, stroke: f.stroke });
+      }
+      renderFaces.sort((a, b) => b.avgZ - a.avgZ);
+
+      for (const rf of renderFaces) {
+        ctx.fillStyle = `rgb(${rf.col[0]}, ${rf.col[1]}, ${rf.col[2]})`;
+        ctx.strokeStyle = rf.stroke;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        rf.p2.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Glowing status LED dot on top of enclosure
+      const ledPt = proj(mulMat3Vec(R, [-0.12, 0.0, 0.058]));
+      if (ledPt) {
+        ctx.fillStyle = isBleConnected ? '#22c55e' : '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(ledPt.x, ledPt.y, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 5. Local Sensor Axes (+X red, +Y green, +Z cyan)
+      const axLen = 0.34;
+      drawSeg([0, 0, 0], mulMat3Vec(R, [axLen, 0, 0]), '#ef4444', 2);
+      drawSeg([0, 0, 0], mulMat3Vec(R, [0, axLen, 0]), '#22c55e', 2);
+      drawSeg([0, 0, 0], mulMat3Vec(R, [0, 0, axLen]), '#38bdf8', 2);
+
+      // 6. Earth-Vertical Linear Acceleration Vector Arrow (amber, world +Z/-Z)
+      const clampedAcc = Math.max(-12, Math.min(12, accMs2));
+      if (Math.abs(clampedAcc) > 0.15) {
+        const arrowLen = (clampedAcc / 10) * 0.72;
+        const aTip = [0, 0, arrowLen];
+        drawSeg([0, 0, 0], aTip, '#f59e0b', 3.4);
+        const pTip = proj(aTip);
+        const pBase = proj([0, 0, 0]);
+        if (pTip && pBase) {
+          const ang = Math.atan2(pTip.y - pBase.y, pTip.x - pBase.x);
+          const hl = 10;
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.moveTo(pTip.x, pTip.y);
+          ctx.lineTo(pTip.x - hl * Math.cos(ang - 0.45), pTip.y - hl * Math.sin(ang - 0.45));
+          ctx.lineTo(pTip.x - hl * Math.cos(ang + 0.45), pTip.y - hl * Math.sin(ang + 0.45));
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // 7. Crisp Telemetry HUD Overlays
+      ctx.font = '600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = 'rgba(238, 242, 249, 0.9)';
+      ctx.fillText(`Roll  ${rollDeg >= 0 ? '+' : '−'}${Math.abs(rollDeg).toFixed(1)}°`, 12, 22);
+      ctx.fillText(`Pitch ${pitchDeg >= 0 ? '+' : '−'}${Math.abs(pitchDeg).toFixed(1)}°`, 12, 38);
+      ctx.fillText(`Yaw   ${yawDeg >= 0 ? '+' : '−'}${Math.abs(yawDeg).toFixed(1)}°`, 12, 54);
+
+      ctx.textAlign = 'right';
+      ctx.fillStyle = `rgb(${beamRgb})`;
+      ctx.fillText(`ROI ${roi}×${roi} (~${fovDeg}° FoV)`, W - 12, 22);
+      ctx.fillStyle = 'rgba(238, 242, 249, 0.85)';
+      ctx.fillText(`Петно: Ø ${footDiamCm} cm @ ${(distM * 100).toFixed(0)} cm`, W - 12, 38);
+      if (!isBleConnected) {
+        ctx.fillStyle = 'rgba(142, 160, 188, 0.8)';
+        ctx.fillText('Демо режим — свържи Fortivs-VBT-1', W - 12, 54);
+      }
+      ctx.textAlign = 'left';
+
+      ctx.fillStyle = 'rgba(142, 160, 188, 0.9)';
+      ctx.fillText(
+        `d=${Math.round(distM * 1000)} mm · h=${Math.round(hM * 1000)} mm · a_z=${accMs2.toFixed(2)} m/s² · sig=${sig.toFixed(1)} MCPS`,
+        12, H - 12
+      );
+
+      ctx.restore();
+      requestAnimationFrame(draw3dView);
+    }
+
+    // 3D Orbit Camera Mouse / Touch Controls
+    const c3 = $('view3dCanvas');
+    c3.addEventListener('pointerdown', e => {
+      cam3d.dragging = true;
+      cam3d.lastX = e.clientX;
+      cam3d.lastY = e.clientY;
+      c3.setPointerCapture(e.pointerId);
+    });
+    c3.addEventListener('pointermove', e => {
+      if (!cam3d.dragging) return;
+      const dx = e.clientX - cam3d.lastX;
+      const dy = e.clientY - cam3d.lastY;
+      cam3d.lastX = e.clientX;
+      cam3d.lastY = e.clientY;
+      cam3d.azim -= dx * 0.008;
+      cam3d.elev = Math.max(-1.35, Math.min(1.45, cam3d.elev + dy * 0.008));
+    });
+    c3.addEventListener('pointerup', () => { cam3d.dragging = false; });
+    c3.addEventListener('pointercancel', () => { cam3d.dragging = false; });
+    c3.addEventListener('wheel', e => {
+      e.preventDefault();
+      cam3d.zoom = Math.max(0.45, Math.min(1.8, cam3d.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+      $('slZoom3d').value = Math.round(cam3d.zoom * 100);
+    }, { passive: false });
+
+    $('slZoom3d').addEventListener('input', e => {
+      cam3d.zoom = Number(e.target.value) / 100;
+    });
+
+    const CAM_PRESETS = {
+      iso:   { azim: -0.68, elev: 0.42 },
+      front: { azim: -Math.PI / 2, elev: 0.10 },
+      side:  { azim: 0.0,   elev: 0.10 },
+      top:   { azim: -Math.PI / 2, elev: 1.42 }
+    };
+    document.querySelectorAll('.cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = CAM_PRESETS[btn.dataset.cam];
+        if (!p) return;
+        cam3d.azim = p.azim;
+        cam3d.elev = p.elev;
+        document.querySelectorAll('.cam-btn').forEach(b => b.classList.remove('btn-active'));
+        btn.classList.add('btn-active');
+      });
+    });
+
+    // =========================================================================
+    // RAW OSCILLOSCOPE + MATHEMATICAL GAP BRIDGE CHART
+    // =========================================================================
+    function drawRawChart() {
+      const canvas = $('chart');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.strokeStyle = '#1b2436';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const y = (H / 4) * i;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+
+      const validDists = traceHistory.map(p => p.filledMm).filter(v => v !== null);
+      let minD = 0, maxD = 1200;
+      if (validDists.length > 2) {
+        minD = Math.min(...validDists);
+        maxD = Math.max(...validDists);
+        const pad = Math.max(40, (maxD - minD) * 0.15);
+        minD = Math.max(0, minD - pad);
+        maxD = maxD + pad;
+      }
+
+      const toY = v => H - ((v - minD) / (maxD - minD)) * (H - 16) - 8;
+
+      ctx.strokeStyle = 'rgba(245, 158, 11, 0.72)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 0; i < traceHistory.length; i++) {
+        const x = (i / (MAX_PTS - 1)) * W;
+        const clamped = Math.max(-10, Math.min(10, traceHistory[i].accMs2));
+        const y = H / 2 - (clamped / 10) * (H * 0.42);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Mathematical bridge segments (dashed emerald green)
+      ctx.strokeStyle = '#22c55e';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([4, 4]);
+      for (let i = 1; i < traceHistory.length; i++) {
+        const p0 = traceHistory[i - 1];
+        const p1 = traceHistory[i];
+        if ((p0.isBridge || p1.isBridge) && p0.filledMm !== null && p1.filledMm !== null) {
+          const x0 = ((i - 1) / (MAX_PTS - 1)) * W;
+          const x1 = (i / (MAX_PTS - 1)) * W;
+          ctx.beginPath();
+          ctx.moveTo(x0, toY(p0.filledMm));
+          ctx.lineTo(x1, toY(p1.filledMm));
+          ctx.stroke();
+        }
+      }
+      ctx.setLineDash([]);
+
+      // Raw laser samples (solid cyan)
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i < traceHistory.length; i++) {
+        const v = traceHistory[i].rawMm;
+        if (v === null) { started = false; continue; }
+        const x = (i / (MAX_PTS - 1)) * W;
+        const y = toY(v);
+        if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = '#8ea0bc';
+      ctx.font = '11px ui-monospace, monospace';
+      ctx.fillText(Math.round(maxD) + ' mm', 8, 14);
+      ctx.fillText(Math.round(minD) + ' mm', 8, H - 5);
+    }
+
+    // =========================================================================
+    // INTERACTIVE TEMPO TUNNEL SIMULATOR + REAL LASER REP COUNTER & PACE COACH
+    // =========================================================================
+    const sim = {
+      running: false,
+      elapsedSec: 0,
+      lastFrameMs: 0,
+      bottomMm: 150,
+      topMm: 650,
+      tolerance: 0.13,
+      inZoneTime: 0,
+      totalTime: 0,
+      completedReps: 0,
+      lastPhaseKey: null,
+      lastBeatSec: -1,
+      trail: [],
+      repMarkers: [], // [{ t, y, num, romPct }]
+      pointerYNorm: 0.5,
+      usingPointer: false,
+      prevUserY: null,
+      userVelNorm: 0,
+
+      // Real laser-driven rep state machine (counts on top->down reversal ONLY after passing midpoint)
+      rep: {
+        passedMidpoint: false,
+        armedAtTop: false,
+        minY: 1.0,
+        peakY: 0.0,
+        lastRepMs: 0,
+        lastRomPct: null,
+        flashUntilMs: 0
+      }
+    };
+
+    function resetRepTracker() {
+      sim.rep.passedMidpoint = false;
+      sim.rep.armedAtTop = false;
+      sim.rep.minY = 1.0;
+      sim.rep.peakY = 0.0;
+      sim.rep.lastRepMs = 0;
+      sim.rep.lastRomPct = null;
+      sim.rep.flashUntilMs = 0;
+      sim.repMarkers = [];
+      sim.completedReps = 0;
+      $('simReps').textContent = '0';
+      $('simLastRom').textContent = 'Среда: не е мината';
+      $('simLastRom').style.color = 'var(--muted)';
+    }
+
+    // Update real laser rep counter on normalized height y in [0..1]
+    // Counts +1 rep on top-to-bottom direction reversal, ONLY if user previously crossed below midpoint (y <= 0.45)
+    function updateRealRepDetector(y, nowMs, nowT) {
+      const r = sim.rep;
+      const MID_LOW  = 0.45; // Must cross clearly below 50% midpoint
+      const MID_HIGH = 0.55; // Hysteresis band back above 50%
+      const TOP_MIN  = 0.65; // Peak must reach upper third before top-to-bottom reversal counts
+      const REV_DROP = 0.06; // 6% downward reversal below peak confirms top->down turnaround
+
+      if (!r.passedMidpoint) {
+        if (y < r.minY) r.minY = y;
+        if (y <= MID_LOW) {
+          r.passedMidpoint = true;
+          r.armedAtTop = false;
+          r.peakY = y;
+        }
+      } else {
+        if (y < r.minY) r.minY = y;
+
+        // Once back above midpoint hysteresis, track rising peak
+        if (y >= MID_HIGH) {
+          if (y > r.peakY) r.peakY = y;
+          if (r.peakY >= TOP_MIN) {
+            r.armedAtTop = true;
+          }
+        }
+
+        // Top-to-bottom reversal after passing midpoint => REAL REP COMPLETED!
+        if (r.armedAtTop && y <= r.peakY - REV_DROP && (nowMs - r.lastRepMs >= 450)) {
+          sim.completedReps++;
+          const romPct = Math.max(0, Math.min(100, Math.round((r.peakY - r.minY) * 100)));
+          r.lastRomPct = romPct;
+          r.lastRepMs = nowMs;
+          r.flashUntilMs = nowMs + 700;
+
+          if (sim.running) {
+            sim.repMarkers.push({ t: nowT, y: r.peakY, num: sim.completedReps, romPct });
+            while (sim.repMarkers.length && nowT - sim.repMarkers[0].t > 4.0) sim.repMarkers.shift();
+          }
+
+          // Crisp double chime on real rep completion
+          playTone(784, 0.08, 'triangle', 0.16);
+          setTimeout(() => playTone(1046, 0.10, 'triangle', 0.14), 70);
+
+          // Reset for next rep (starting descent from current top position)
+          r.passedMidpoint = false;
+          r.armedAtTop = false;
+          r.minY = y;
+          r.peakY = y;
+        }
+      }
+
+      // Live rep HUD update
+      $('simReps').textContent = String(sim.completedReps);
+      $('simReps').style.color = (nowMs < r.flashUntilMs) ? 'var(--green)' : 'var(--text)';
+      if (r.armedAtTop) {
+        $('simLastRom').textContent = 'Горе — свали за #' + (sim.completedReps + 1);
+        $('simLastRom').style.color = 'var(--accent)';
+      } else if (r.passedMidpoint) {
+        $('simLastRom').textContent = 'Среда мината ✓ · качи горе';
+        $('simLastRom').style.color = 'var(--green)';
+      } else if (r.lastRomPct !== null) {
+        $('simLastRom').textContent = 'Последно ROM: ' + r.lastRomPct + '%';
+        $('simLastRom').style.color = r.lastRomPct >= 75 ? 'var(--green)' : 'var(--amber)';
+      } else {
+        $('simLastRom').textContent = 'Среда: не е мината';
+        $('simLastRom').style.color = 'var(--muted)';
+      }
+    }
+
+    // Compute phase-aware pacing feedback (rushing vs lagging + delta in seconds)
+    function evaluatePaceCoach(userY, userVel, curTarget, tol) {
+      const diff = userY - curTarget.y;
+      const absDiff = Math.abs(diff);
+
+      if (absDiff <= tol) {
+        // Subtle inner-edge hint if drifting past 65% of tunnel half-width during ramps
+        if (absDiff > tol * 0.65 && Math.abs(curTarget.vel) > 0.05) {
+          const deltaS = diff / curTarget.vel;
+          if (deltaS > 0) return { text: 'Леко бързаш', short: 'леко бързаш', color: '#86efac', status: 'ok' };
+          return { text: 'Леко изоставаш', short: 'леко изоставаш', color: '#86efac', status: 'ok' };
+        }
+        return { text: 'Идеално темпо', short: 'ОК', color: '#22c55e', status: 'ok' };
+      }
+
+      const severe = absDiff > tol * 1.65;
+      const col = severe ? '#ef4444' : '#f59e0b';
+
+      if (curTarget.phaseKey === 'ECC') {
+        // Target moving DOWN (vel < 0): below target (diff < 0) => RUSHING! above target (diff > 0) => LAGGING!
+        const deltaS = Math.min(9.9, Math.abs(diff / Math.min(-0.08, curTarget.vel))).toFixed(1);
+        if (diff < 0) {
+          return { text: `Бързаш (+${deltaS}s) · забави!`, short: `БЪРЗАШ (+${deltaS}s)`, color: col, status: severe ? 'err' : 'warn' };
+        }
+        return { text: `Изоставаш (−${deltaS}s) · спускай!`, short: `ИЗОСТАВАШ (−${deltaS}s)`, color: col, status: severe ? 'err' : 'warn' };
+      }
+
+      if (curTarget.phaseKey === 'CON') {
+        // Target moving UP (vel > 0): above target (diff > 0) => RUSHING! below target (diff < 0) => LAGGING!
+        const deltaS = Math.min(9.9, Math.abs(diff / Math.max(0.08, curTarget.vel))).toFixed(1);
+        if (diff > 0) {
+          return { text: `Бързаш (+${deltaS}s) · по-бавно!`, short: `БЪРЗАШ (+${deltaS}s)`, color: col, status: severe ? 'err' : 'warn' };
+        }
+        return { text: `Изоставаш (−${deltaS}s) · нагоре!`, short: `ИЗОСТАВАШ (−${deltaS}s)`, color: col, status: severe ? 'err' : 'warn' };
+      }
+
+      if (curTarget.phaseKey === 'BOT') {
+        if (userVel > 0.08) return { text: 'Бързаш! Задръж долу', short: 'БЪРЗАШ · ЗАДРЪЖ', color: col, status: severe ? 'err' : 'warn' };
+        return { text: 'Изоставаш · слез до долу', short: 'СЛЕЗ ДОЛУ ↓', color: col, status: severe ? 'err' : 'warn' };
+      }
+
+      if (curTarget.phaseKey === 'TOP') {
+        if (userVel < -0.08) return { text: 'Бързаш! Задръж горе', short: 'БЪРЗАШ · ЗАДРЪЖ', color: col, status: severe ? 'err' : 'warn' };
+        return { text: 'Изоставаш · качи догоре', short: 'КАЧИ ГОРЕ ↑', color: col, status: severe ? 'err' : 'warn' };
+      }
+
+      return { text: 'Готов', short: '', color: '#8ea0bc', status: 'ok' };
+    }
+
+    let audioCtx = null;
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function playTone(freq, durSec, type = 'sine', gainVal = 0.14) {
+      if (!$('chkAudio').checked) return;
+      ensureAudio();
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0008, now + durSec);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + durSec + 0.01);
+    }
+
+    function getTempoParams() {
+      const E = Math.max(0.3, parseFloat($('tEcc').value) || 3);
+      const B = Math.max(0,   parseFloat($('tBot').value) || 0);
+      const C = Math.max(0.3, parseFloat($('tCon').value) || 1);
+      const T = Math.max(0,   parseFloat($('tTop').value) || 0);
+      return { E, B, C, T, period: E + B + C + T };
+    }
+
+    function smoothRamp(s) {
+      const c = Math.max(0, Math.min(1, s));
+      const smooth = c * c * (3 - 2 * c);
+      return 0.72 * c + 0.28 * smooth;
+    }
+
+    function smoothRampDeriv(s) {
+      const c = Math.max(0, Math.min(1, s));
+      return 0.72 + 0.28 * (6 * c - 6 * c * c);
+    }
+
+    function evalTempoAt(tSec, tp) {
+      const { E, B, C, T, period } = tp;
+      if (tSec < 0) return { y: 1.0, vel: 0, phaseKey: 'PREP', phaseLabel: 'Подготовка', secInPhase: 0, phaseDur: 1 };
+      const u = tSec % period;
+      if (u < E) {
+        const s = u / E;
+        return { y: 1.0 - smoothRamp(s), vel: -smoothRampDeriv(s) / E, phaseKey: 'ECC', phaseLabel: 'Спускане ↓', secInPhase: u, phaseDur: E };
+      }
+      if (u < E + B) return { y: 0.0, vel: 0, phaseKey: 'BOT', phaseLabel: 'Пауза долу ⏸', secInPhase: u - E, phaseDur: B };
+      if (u < E + B + C) {
+        const s = (u - E - B) / C;
+        return { y: smoothRamp(s), vel: smoothRampDeriv(s) / C, phaseKey: 'CON', phaseLabel: 'Вдигане ↑', secInPhase: u - E - B, phaseDur: C };
+      }
+      return { y: 1.0, vel: 0, phaseKey: 'TOP', phaseLabel: 'Пауза горе ⏸', secInPhase: u - E - B - C, phaseDur: T };
+    }
+
+    function getUserNormY() {
+      if (!isBleConnected || sim.usingPointer) return sim.pointerYNorm;
+      const span = Math.max(40, Math.abs(sim.topMm - sim.bottomMm));
+      let norm = (latestFilteredMm - Math.min(sim.bottomMm, sim.topMm)) / span;
+      if (sim.topMm < sim.bottomMm) norm = 1 - norm;
+      if ($('chkInvert').checked) norm = 1 - norm;
+      return Math.max(-0.18, Math.min(1.18, norm));
+    }
+
+    function updateCalLabel() {
+      $('simRangeLbl').textContent = Math.round(sim.bottomMm) + '–' + Math.round(sim.topMm) + ' mm';
+    }
+
+    function resetSimScore() {
+      sim.elapsedSec = 0;
+      sim.inZoneTime = 0;
+      sim.totalTime = 0;
+      sim.lastPhaseKey = null;
+      sim.lastBeatSec = -1;
+      sim.trail = [];
+      resetRepTracker();
+      $('simAcc').textContent = '—';
+      $('simCoach').textContent = sim.running ? 'Следи тунела' : 'Изчаква';
+      $('simCoach').style.color = 'var(--muted)';
+      $('simPhase').textContent = sim.running ? 'Старт' : 'Готов';
+    }
+
+    function drawTunnel(nowMs) {
+      const canvas = $('tunnelCanvas');
+      const ctx = canvas.getContext('2d');
+      const W = canvas.width, H = canvas.height;
+      const padTop = 34, padBot = 30;
+      const usableH = H - padTop - padBot;
+      const yToPx = yNorm => padTop + (1 - yNorm) * usableH;
+
+      const tp = getTempoParams();
+      const dt = sim.lastFrameMs ? Math.min(0.05, (nowMs - sim.lastFrameMs) / 1000) : 0.016;
+      sim.lastFrameMs = nowMs;
+
+      if (sim.running) sim.elapsedSec += dt;
+
+      const nowT = sim.elapsedSec;
+      const curTarget = evalTempoAt(nowT, tp);
+      const userY = getUserNormY();
+
+      // Smoothed normalized user velocity (1/sec)
+      if (sim.prevUserY !== null && dt > 0.001) {
+        const instV = (userY - sim.prevUserY) / dt;
+        sim.userVelNorm = 0.72 * sim.userVelNorm + 0.28 * instV;
+      }
+      sim.prevUserY = userY;
+
+      // Always run real laser-driven rep detector (whether metronome is running or paused)
+      if (isBleConnected || sim.usingPointer) {
+        updateRealRepDetector(userY, nowMs, nowT);
+      }
+
+      const diff = userY - curTarget.y;
+      const absDiff = Math.abs(diff);
+      const tol = sim.tolerance;
+      const inZone = absDiff <= tol;
+      const nearZone = !inZone && absDiff <= tol * 1.65;
+      const coach = evaluatePaceCoach(userY, sim.userVelNorm, curTarget, tol);
+
+      if (sim.running) {
+        sim.totalTime += dt;
+        if (inZone) sim.inZoneTime += dt;
+
+        if (curTarget.phaseKey !== sim.lastPhaseKey) {
+          sim.lastPhaseKey = curTarget.phaseKey;
+          sim.lastBeatSec = -1;
+          if (curTarget.phaseKey === 'ECC') playTone(440, 0.09, 'triangle', 0.13);
+          else if (curTarget.phaseKey === 'BOT') playTone(310, 0.13, 'sine', 0.16);
+          else if (curTarget.phaseKey === 'CON') playTone(660, 0.11, 'triangle', 0.17);
+          else if (curTarget.phaseKey === 'TOP') playTone(520, 0.09, 'sine', 0.12);
+        }
+
+        const beat = Math.floor(curTarget.secInPhase);
+        if (beat > sim.lastBeatSec && beat > 0) {
+          sim.lastBeatSec = beat;
+          playTone(curTarget.phaseKey === 'ECC' ? 370 : 490, 0.045, 'sine', 0.08);
+        }
+
+        sim.trail.push({ t: nowT, y: userY, inZone, nearZone });
+        while (sim.trail.length && nowT - sim.trail[0].t > 3.0) sim.trail.shift();
+
+        const accPct = sim.totalTime > 0.1 ? Math.round((sim.inZoneTime / sim.totalTime) * 100) : 100;
+        const remain = Math.max(0, curTarget.phaseDur - curTarget.secInPhase).toFixed(1);
+        $('simPhase').textContent = curTarget.phaseLabel + ' ' + remain + ' s';
+        $('simPhase').style.color = curTarget.phaseKey === 'CON' ? 'var(--green)'
+          : (curTarget.phaseKey === 'BOT' ? 'var(--amber)' : 'var(--accent)');
+        $('simAcc').textContent = accPct + '%';
+        $('simAcc').style.color = accPct >= 80 ? 'var(--green)' : (accPct >= 55 ? 'var(--amber)' : 'var(--red)');
+        $('simCoach').textContent = coach.text;
+        $('simCoach').style.color = coach.color;
+      }
+
+      ctx.clearRect(0, 0, W, H);
+      const yTopPx = yToPx(1.0);
+      const yBotPx = yToPx(0.0);
+
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 5]);
+      [0, 0.25, 0.5, 0.75, 1].forEach(lvl => {
+        const py = yToPx(lvl);
+        ctx.strokeStyle = lvl === 0.5 ? 'rgba(56, 189, 248, 0.26)' : 'rgba(148, 163, 184, 0.13)';
+        ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(W, py); ctx.stroke();
+      });
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.fillText('СРЕДА 50%', 10, yToPx(0.5) - 4);
+
+      const playheadX = Math.round(W * 0.28);
+      const windowSec = 6.0;
+      const pxPerSec = W / windowSec;
+      const tLeft  = nowT - (playheadX / pxPerSec);
+      const tRight = nowT + ((W - playheadX) / pxPerSec);
+
+      for (let s = Math.ceil(tLeft); s <= Math.floor(tRight); s++) {
+        if (s < 0) continue;
+        const x = playheadX + (s - nowT) * pxPerSec;
+        ctx.strokeStyle = (s % Math.round(tp.period || 1) === 0)
+          ? 'rgba(56, 189, 248, 0.22)'
+          : 'rgba(148, 163, 184, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(x, padTop - 8); ctx.lineTo(x, H - padBot + 8); ctx.stroke();
+      }
+
+      const upperPts = [], lowerPts = [], centerPts = [];
+      for (let x = 0; x <= W; x += 4) {
+        const t = nowT + (x - playheadX) / pxPerSec;
+        const ev = evalTempoAt(t, tp);
+        upperPts.push([x, yToPx(ev.y + tol)]);
+        lowerPts.push([x, yToPx(ev.y - tol)]);
+        centerPts.push([x, yToPx(ev.y)]);
+      }
+
+      const tunnelGrad = ctx.createLinearGradient(0, padTop, 0, H - padBot);
+      if (sim.running && !inZone) {
+        tunnelGrad.addColorStop(0, 'rgba(245, 158, 11, 0.16)');
+        tunnelGrad.addColorStop(1, 'rgba(239, 68, 68, 0.12)');
+      } else {
+        tunnelGrad.addColorStop(0, 'rgba(56, 189, 248, 0.20)');
+        tunnelGrad.addColorStop(1, 'rgba(34, 197, 94, 0.14)');
+      }
+
+      ctx.beginPath();
+      upperPts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+      for (let i = lowerPts.length - 1; i >= 0; i--) ctx.lineTo(lowerPts[i][0], lowerPts[i][1]);
+      ctx.closePath();
+      ctx.fillStyle = tunnelGrad;
+      ctx.fill();
+
+      const wallColor = (sim.running && !inZone) ? 'rgba(245, 158, 11, 0.78)' : 'rgba(56, 189, 248, 0.78)';
+      ctx.strokeStyle = wallColor;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      upperPts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+      ctx.stroke();
+      ctx.beginPath();
+      lowerPts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(238, 242, 249, 0.30)';
+      ctx.lineWidth = 1.3;
+      ctx.setLineDash([5, 6]);
+      ctx.beginPath();
+      centerPts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const firstCycle = Math.max(0, Math.floor(tLeft / tp.period));
+      const lastCycle = Math.ceil(tRight / tp.period);
+      ctx.font = '600 11px -apple-system, BlinkMacSystemFont, sans-serif';
+      ctx.textAlign = 'center';
+      for (let c = firstCycle; c <= lastCycle; c++) {
+        const base = c * tp.period;
+        const marks = [
+          { t: base + tp.E * 0.5, label: '↓ ' + tp.E + 's', y: 0.5 },
+          ...(tp.B >= 0.4 ? [{ t: base + tp.E + tp.B * 0.5, label: '⏸ ' + tp.B + 's', y: 0.0 }] : []),
+          { t: base + tp.E + tp.B + tp.C * 0.5, label: '↑ ' + tp.C + 's', y: 0.5 },
+          ...(tp.T >= 0.4 ? [{ t: base + tp.E + tp.B + tp.C + tp.T * 0.5, label: '⏸ ' + tp.T + 's', y: 1.0 }] : [])
+        ];
+        marks.forEach(m => {
+          const mx = playheadX + (m.t - nowT) * pxPerSec;
+          if (mx > playheadX + 24 && mx < W - 24) {
+            ctx.fillStyle = 'rgba(238, 242, 249, 0.72)';
+            const labelY = m.y === 0 ? yToPx(0) + 18 : (m.y === 1 ? yToPx(1) - 12 : yToPx(0.5) + 4);
+            ctx.fillText(m.label, mx, labelY);
+          }
+        });
+      }
+      ctx.textAlign = 'left';
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(playheadX, 10); ctx.lineTo(playheadX, H - 10); ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (sim.trail.length > 1) {
+        ctx.lineWidth = 3.2;
+        ctx.lineCap = 'round';
+        for (let i = 1; i < sim.trail.length; i++) {
+          const p0 = sim.trail[i - 1], p1 = sim.trail[i];
+          const x0 = playheadX + (p0.t - nowT) * pxPerSec;
+          const x1 = playheadX + (p1.t - nowT) * pxPerSec;
+          if (x1 < 0) continue;
+          ctx.strokeStyle = p1.inZone ? '#22c55e' : (p1.nearZone ? '#f59e0b' : '#ef4444');
+          ctx.beginPath(); ctx.moveTo(x0, yToPx(p0.y)); ctx.lineTo(x1, yToPx(p1.y)); ctx.stroke();
+        }
+      }
+
+      const targetPy = yToPx(curTarget.y);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(playheadX, targetPy, 11, 0, Math.PI * 2); ctx.stroke();
+
+      const ballPy = yToPx(userY);
+      const ballColor = inZone ? '#22c55e' : (nearZone ? '#f59e0b' : '#ef4444');
+      const halo = ctx.createRadialGradient(playheadX, ballPy, 4, playheadX, ballPy, 26);
+      halo.addColorStop(0, inZone ? 'rgba(34, 197, 94, 0.55)' : (nearZone ? 'rgba(245, 158, 11, 0.55)' : 'rgba(239, 68, 68, 0.55)'));
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(playheadX, ballPy, 26, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = ballColor;
+      ctx.beginPath(); ctx.arc(playheadX, ballPy, 9.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Draw real counted rep badges (#1, #2...) on the past trail
+      for (const m of sim.repMarkers) {
+        const mx = playheadX + (m.t - nowT) * pxPerSec;
+        if (mx < 16 || mx > playheadX + 8) continue;
+        const my = yToPx(m.y);
+        ctx.fillStyle = '#22c55e';
+        ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#eef2f9';
+        ctx.font = '700 10.5px ui-monospace, monospace';
+        ctx.fillText('#' + m.num + ' (' + m.romPct + '%)', mx - 12, my - 10);
+      }
+
+      if (sim.running && coach.short) {
+        ctx.fillStyle = coach.color;
+        ctx.font = '700 12.5px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.fillText(coach.short, playheadX + 16, ballPy + 4);
+      }
+
+      ctx.fillStyle = '#8ea0bc';
+      ctx.font = '10px ui-monospace, monospace';
+      ctx.fillText('ГОРЕ 100% (' + Math.round(sim.topMm) + ' mm)', 10, yTopPx - 10);
+      ctx.fillText('ДОЛУ 0% (' + Math.round(sim.bottomMm) + ' mm)', 10, yBotPx + 18);
+
+      requestAnimationFrame(drawTunnel);
+    }
+
+    const tc = $('tunnelCanvas');
+    function setPointerFromEvent(e) {
+      const rect = tc.getBoundingClientRect();
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const frac = (clientY - rect.top - 34) / (rect.height - 64);
+      sim.pointerYNorm = Math.max(-0.1, Math.min(1.1, 1 - frac));
+    }
+    tc.addEventListener('pointerdown', e => { if (!isBleConnected) { sim.usingPointer = true; setPointerFromEvent(e); } });
+    tc.addEventListener('pointermove', e => {
+      if (!isBleConnected && (e.buttons > 0 || e.pointerType === 'mouse')) {
+        sim.usingPointer = true;
+        setPointerFromEvent(e);
+      }
+    });
+
+    $('btnSimToggle').addEventListener('click', () => {
+      ensureAudio();
+      sim.running = !sim.running;
+      $('btnSimToggle').textContent = sim.running ? 'Пауза' : 'Старт темпо';
+      $('btnSimToggle').className = sim.running ? 'btn btn-danger' : 'btn btn-primary';
+      if (sim.running && sim.totalTime === 0) sim.lastPhaseKey = null;
+    });
+    $('btnSimReset').addEventListener('click', resetSimScore);
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [e, b, c, t] = btn.dataset.t.split(',');
+        $('tEcc').value = e; $('tBot').value = b; $('tCon').value = c; $('tTop').value = t;
+        document.querySelectorAll('.preset-btn').forEach(x => x.classList.remove('btn-active'));
+        btn.classList.add('btn-active');
+        resetSimScore();
+      });
+    });
+
+    $('btnCalBottom').addEventListener('click', () => { if (latestValidDistMm !== null) { sim.bottomMm = latestValidDistMm; updateCalLabel(); } });
+    $('btnCalTop').addEventListener('click', () => { if (latestValidDistMm !== null) { sim.topMm = latestValidDistMm; updateCalLabel(); } });
+    $('btnCalDefault').addEventListener('click', () => { sim.bottomMm = 150; sim.topMm = 650; updateCalLabel(); });
+    $('slTolerance').addEventListener('input', e => {
+      const pct = Number(e.target.value);
+      sim.tolerance = pct / 100;
+      $('tolVal').textContent = '±' + pct + '%';
+    });
+
+    async function sendCtrl(bytes) {
+      if (!ctrlChar) return;
+      const arr = new Uint8Array(bytes);
+      if (ctrlChar.writeValueWithoutResponse) await ctrlChar.writeValueWithoutResponse(arr);
+      else await ctrlChar.writeValue(arr);
+    }
+
+    $('btnConnect').addEventListener('click', connectBle);
+    $('btnDisconnect').addEventListener('click', () => { if (bleDevice && bleDevice.gatt.connected) bleDevice.gatt.disconnect(); });
+    $('btnApply').addEventListener('click', () => sendCtrl([0x02, Number($('selMode').value), Number($('selRoi').value)]));
+    $('btnZero').addEventListener('click', () => sendCtrl([0x03]));
+    $('btnZeroTop').addEventListener('click', () => sendCtrl([0x03]));
+    $('btnLidarZero').addEventListener('click', () => sendCtrl([0x03]));
+    // v1.6 find, hot/cold. The bars use the firmware's FIND_RSSI_FAR/NEAR (-90/-50 dBm).
+    // Subscribing to the event characteristic outside a find would arm the jump timer, so
+    // the page listens only from "Намери" until the device says found or stopped.
+    let findHideTimer = null;
+    function showFind(rssi, gapMs) {
+      clearTimeout(findHideTimer);
+      const panel = $('findPanel');
+      panel.hidden = false;
+      const level = rssi ? Math.min(1, Math.max(0, (rssi + 90) / 40)) : 0;
+      const bars = rssi ? Math.max(1, Math.ceil(level * 5)) : 0;
+      panel.querySelectorAll('.find-bars i').forEach((b, i) => b.classList.toggle('on', i < bars));
+      panel.style.setProperty('--find-color', rssi ? `hsl(${Math.round(200 - 200 * level)} 85% 55%)` : 'var(--muted)');
+      $('findLabel').textContent = !rssi ? 'Чакам сигнал…'
+        : level < 0.25 ? 'Студено' : level < 0.5 ? 'Хладно' : level < 0.75 ? 'Топло' : 'Горещо';
+      $('findRssi').textContent = rssi || '—';
+      $('findGap').textContent = gapMs ?? '—';
+    }
+    function endFindUi(text) {
+      if (eventChar) eventChar.stopNotifications().catch(() => {});
+      clearTimeout(findHideTimer);
+      if (!text) { $('findPanel').hidden = true; return; }
+      $('findLabel').textContent = text;
+      $('findPanel').style.setProperty('--find-color', text === 'Намерено!' ? 'var(--green)' : 'var(--muted)');
+      findHideTimer = setTimeout(() => { $('findPanel').hidden = true; }, 4000);
+    }
+    function onFindEvent(event) {
+      const dv = event.target.value;
+      if (dv.byteLength < 6 || dv.getUint8(0) !== 2) return;   // 1 = a jump: not shown here
+      const state = dv.getUint8(1);
+      if (state === 1) showFind(dv.getInt8(2), dv.getUint16(4, true));
+      else endFindUi(state === 2 ? 'Намерено!' : 'Спряно');
+    }
+    $('btnFind').addEventListener('click', async () => {
+      if (eventChar) await eventChar.startNotifications().catch(() => {});
+      showFind(0, null);
+      await sendCtrl([0x01]);
+    });
+    $('btnFindStop').addEventListener('click', async () => {
+      await sendCtrl([0x01, 0x00]).catch(() => {});
+      endFindUi('Спряно');
+    });
+    $('btnSleep').addEventListener('click', () => sendCtrl([0xFF]));
+
+    // =========================================================================
+    // EXPERIMENTAL 3D LIDAR POINT-CLOUD & SPHERICAL SURFACE RECONSTRUCTION
+    // =========================================================================
+    const LIDAR_AZ_BINS = 72; // 5 deg azimuth resolution
+    const LIDAR_EL_BINS = 36; // 5 deg elevation resolution
+    const LIDAR_VOXEL_M = 0.035; // 3.5 cm deduplication voxels
+    const LIDAR_MAX_PTS = 5000;
+
+    const lidar = {
+      scanning: false,
+      voxels: new Map(), // key -> { x, y, z, d, sig, hits }
+      points: [],        // flat array reference for fast rendering
+      grid: new Array(LIDAR_AZ_BINS * LIDAR_EL_BINS).fill(null),
+      quadCount: 0,
+      minZ: 0,
+      maxZ: 1.5,
+      maxDist: 0,
+      cam: {
+        azim: -0.75,
+        elev: 0.48,
+        dist: 4.4,
+        zoom: 0.85,
+        dragging: false,
+        lastX: 0,
+        lastY: 0
+      }
+    };
+
+    // Perceptually crisp Turbo-inspired LiDAR heatmap (t in 0..1)
+    function lidarHeatmapRgb(t) {
+      const c = Math.max(0, Math.min(1, t));
+      const r = Math.round(255 * Math.min(1, Math.max(0, 1.5 - Math.abs(4 * c - 3))));
+      const g = Math.round(255 * Math.min(1, Math.max(0, 1.5 - Math.abs(4 * c - 2))));
+      const b = Math.round(255 * Math.min(1, Math.max(0, 1.5 - Math.abs(4 * c - 1))));
+      return [Math.max(35, r), Math.max(45, g), Math.max(55, b)];
+    }
+
+    function lidarPointRgb(pt, colorMode) {
+      if (colorMode === 'dist') {
+        return lidarHeatmapRgb(1 - Math.min(1, pt.d / 3.0));
+      }
+      if (colorMode === 'signal') {
+        const s = Math.min(1, pt.sig / 18.0);
+        return [
+          Math.round(40 + 215 * s),
+          Math.round(130 + 125 * s),
+          Math.round(200 + 55 * s)
+        ];
+      }
+      // Height (Z) heatmap
+      const span = Math.max(0.6, lidar.maxZ - lidar.minZ);
+      return lidarHeatmapRgb((pt.z - lidar.minZ) / span);
+    }
+
+    function lidarAddPoint(x, y, z, d, sig) {
+      // 1. Update 3.5 cm deduplicated voxel point cloud
+      const vx = Math.round(x / LIDAR_VOXEL_M);
+      const vy = Math.round(y / LIDAR_VOXEL_M);
+      const vz = Math.round(z / LIDAR_VOXEL_M);
+      const key = vx + ',' + vy + ',' + vz;
+      const existing = lidar.voxels.get(key);
+      if (existing) {
+        const w = Math.min(0.35, 1 / (existing.hits + 1));
+        existing.x += (x - existing.x) * w;
+        existing.y += (y - existing.y) * w;
+        existing.z += (z - existing.z) * w;
+        existing.d += (d - existing.d) * w;
+        existing.sig += (sig - existing.sig) * w;
+        existing.hits++;
+      } else if (lidar.points.length < LIDAR_MAX_PTS) {
+        const np = { x, y, z, d, sig, hits: 1 };
+        lidar.voxels.set(key, np);
+        lidar.points.push(np);
+      }
+
+      // 2. Update spherical surface reconstruction grid (5 deg x 5 deg angular bins)
+      const phi = Math.atan2(y, x); // -PI..PI
+      const theta = Math.asin(Math.max(-1, Math.min(1, z / Math.max(0.01, d)))); // -PI/2..PI/2
+      let ai = Math.floor(((phi + Math.PI) / (2 * Math.PI)) * LIDAR_AZ_BINS) % LIDAR_AZ_BINS;
+      if (ai < 0) ai += LIDAR_AZ_BINS;
+      let ei = Math.floor(((theta + Math.PI / 2) / Math.PI) * LIDAR_EL_BINS);
+      ei = Math.max(0, Math.min(LIDAR_EL_BINS - 1, ei));
+
+      const gIdx = ei * LIDAR_AZ_BINS + ai;
+      const cell = lidar.grid[gIdx];
+      if (cell) {
+        const a = Math.min(0.4, 1 / (cell.hits + 1));
+        cell.x += (x - cell.x) * a;
+        cell.y += (y - cell.y) * a;
+        cell.z += (z - cell.z) * a;
+        cell.d += (d - cell.d) * a;
+        cell.sig += (sig - cell.sig) * a;
+        cell.hits++;
+      } else {
+        lidar.grid[gIdx] = { x, y, z, d, sig, hits: 1 };
+      }
+
+      if (lidar.points.length === 1) {
+        lidar.minZ = z - 0.3;
+        lidar.maxZ = z + 0.3;
+      } else {
+        if (z < lidar.minZ) lidar.minZ = z;
+        if (z > lidar.maxZ) lidar.maxZ = z;
+      }
+      if (d > lidar.maxDist) lidar.maxDist = d;
+    }
+
+    function lidarClear() {
+      lidar.voxels.clear();
+      lidar.points.length = 0;
+      lidar.grid.fill(null);
+      lidar.quadCount = 0;
+      lidar.minZ = -0.3;
+      lidar.maxZ = 1.5;
+      lidar.maxDist = 0;
+      $('lidarStats').textContent = 'Точки: 0 · Повърхности: 0 · Обхват: —';
+    }
+
+    function drawLidarView(nowMs) {
+      const canvas = $('lidarCanvas');
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cssW = canvas.clientWidth || 880;
+      const cssH = canvas.clientHeight || 420;
+      if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+        canvas.width = Math.round(cssW * dpr);
+        canvas.height = Math.round(cssH * dpr);
+      }
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      const W = cssW, H = cssH;
+
+      // Dark LiDAR console backdrop
+      ctx.fillStyle = '#05080f';
+      ctx.fillRect(0, 0, W, H);
+
+      const cam = lidar.cam;
+      const camD = cam.dist / cam.zoom;
+      const lookAt = [0, 0, 0.35];
+      const camPos = [
+        lookAt[0] + camD * Math.cos(cam.elev) * Math.cos(cam.azim),
+        lookAt[1] + camD * Math.cos(cam.elev) * Math.sin(cam.azim),
+        lookAt[2] + camD * Math.sin(cam.elev)
+      ];
+      const fwd = vecNorm(vecSub(lookAt, camPos));
+      const worldUp = Math.abs(fwd[2]) > 0.98 ? [0, 1, 0] : [0, 0, 1];
+      const right = vecNorm(vecCross(fwd, worldUp));
+      const up = vecCross(right, fwd);
+      const focal = Math.min(W, H) * 0.95;
+
+      const proj = pt => project3d(pt, camPos, right, up, fwd, W, H, focal);
+
+      function drawSeg(a, b, stroke, lw = 1, dash = []) {
+        const pa = proj(a), pb = proj(b);
+        if (!pa || !pb) return;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = lw;
+        ctx.setLineDash(dash);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // 1. Polar distance rings on Z=0 plane (0.5m, 1.0m, 1.5m, 2.0m, 2.5m)
+      ctx.font = '10px ui-monospace, monospace';
+      for (const rad of [0.5, 1.0, 1.5, 2.0, 2.5]) {
+        const segs = 36;
+        ctx.strokeStyle = rad === 1.0 || rad === 2.0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(148, 163, 184, 0.11)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i <= segs; i++) {
+          const a = (i / segs) * Math.PI * 2;
+          const p = proj([Math.cos(a) * rad, Math.sin(a) * rad, 0]);
+          if (!p) { started = false; continue; }
+          if (!started) { ctx.moveTo(p.x, p.y); started = true; } else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+        const lp = proj([rad, 0, 0]);
+        if (lp) {
+          ctx.fillStyle = 'rgba(142, 160, 188, 0.55)';
+          ctx.fillText(rad.toFixed(1) + 'm', lp.x + 3, lp.y - 2);
+        }
+      }
+      // Subtle cardinal axes
+      drawSeg([-2.5, 0, 0], [2.5, 0, 0], 'rgba(239, 68, 68, 0.22)', 1);
+      drawSeg([0, -2.5, 0], [0, 2.5, 0], 'rgba(34, 197, 94, 0.22)', 1);
+      drawSeg([0, 0, -0.5], [0, 0, 2.0], 'rgba(56, 189, 248, 0.22)', 1);
+
+      const styleMode = $('selLidarStyle').value;
+      const colorMode = $('selLidarColor').value;
+      const lightDir = vecNorm([0.4, -0.5, 0.8]);
+
+      // 2. Surface Reconstruction Quads (spherical grid with edge-preserving depth-jump cut)
+      let quadsDrawn = 0;
+      if (styleMode === 'both' || styleMode === 'mesh') {
+        const quads = [];
+        for (let ei = 0; ei < LIDAR_EL_BINS - 1; ei++) {
+          for (let ai = 0; ai < LIDAR_AZ_BINS; ai++) {
+            const ai2 = (ai + 1) % LIDAR_AZ_BINS;
+            const c00 = lidar.grid[ei * LIDAR_AZ_BINS + ai];
+            const c10 = lidar.grid[ei * LIDAR_AZ_BINS + ai2];
+            const c11 = lidar.grid[(ei + 1) * LIDAR_AZ_BINS + ai2];
+            const c01 = lidar.grid[(ei + 1) * LIDAR_AZ_BINS + ai];
+            if (!c00 || !c10 || !c11 || !c01) continue;
+
+            // Depth discontinuity guard: never stretch fake surfaces across foreground/background gaps
+            const minD = Math.min(c00.d, c10.d, c11.d, c01.d);
+            const maxD = Math.max(c00.d, c10.d, c11.d, c01.d);
+            if (maxD - minD > 0.28) continue;
+
+            const p00 = proj([c00.x, c00.y, c00.z]);
+            const p10 = proj([c10.x, c10.y, c10.z]);
+            const p11 = proj([c11.x, c11.y, c11.z]);
+            const p01 = proj([c01.x, c01.y, c01.z]);
+            if (!p00 || !p10 || !p11 || !p01) continue;
+
+            const avgZ = (p00.z + p10.z + p11.z + p01.z) * 0.25;
+            const n = vecNorm(vecCross(
+              [c10.x - c00.x, c10.y - c00.y, c10.z - c00.z],
+              [c01.x - c00.x, c01.y - c00.y, c01.z - c00.z]
+            ));
+            const shade = 0.52 + 0.48 * Math.abs(vecDot(n, lightDir));
+            const avgPt = {
+              z: (c00.z + c10.z + c11.z + c01.z) * 0.25,
+              d: (c00.d + c10.d + c11.d + c01.d) * 0.25,
+              sig: (c00.sig + c10.sig + c11.sig + c01.sig) * 0.25
+            };
+            const rgb = lidarPointRgb(avgPt, colorMode).map(v => Math.min(255, Math.round(v * shade)));
+            quads.push({ pts: [p00, p10, p11, p01], avgZ, rgb });
+          }
+        }
+        quads.sort((a, b) => b.avgZ - a.avgZ);
+        quadsDrawn = quads.length;
+
+        for (const q of quads) {
+          ctx.fillStyle = `rgba(${q.rgb[0]}, ${q.rgb[1]}, ${q.rgb[2]}, 0.34)`;
+          ctx.strokeStyle = `rgba(${q.rgb[0]}, ${q.rgb[1]}, ${q.rgb[2]}, 0.58)`;
+          ctx.lineWidth = 0.8;
+          ctx.beginPath();
+          ctx.moveTo(q.pts[0].x, q.pts[0].y);
+          ctx.lineTo(q.pts[1].x, q.pts[1].y);
+          ctx.lineTo(q.pts[2].x, q.pts[2].y);
+          ctx.lineTo(q.pts[3].x, q.pts[3].y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        }
+      }
+      lidar.quadCount = quadsDrawn;
+
+      // 3. 3D Point Cloud Dots
+      if ((styleMode === 'both' || styleMode === 'points') && lidar.points.length > 0) {
+        const projPts = [];
+        for (let i = 0; i < lidar.points.length; i++) {
+          const pt = lidar.points[i];
+          const p = proj([pt.x, pt.y, pt.z]);
+          if (!p) continue;
+          projPts.push({ p, pt });
+        }
+        projPts.sort((a, b) => b.p.z - a.p.z);
+
+        for (const item of projPts) {
+          const rgb = lidarPointRgb(item.pt, colorMode);
+          const sz = Math.max(1.6, Math.min(4.6, (focal * 0.012) / item.p.z));
+          ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.92)`;
+          ctx.beginPath();
+          ctx.arc(item.p.x, item.p.y, sz, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // 4. Sensor Origin Marker & Live Sweeping Laser Ray
+      const p0 = proj([0, 0, 0]);
+      if (p0) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(p0.x, p0.y, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(p0.x, p0.y, 8, 0, Math.PI * 2); ctx.stroke();
+      }
+
+      if ($('chkLidarRays').checked && isBleConnected) {
+        const Rm = quatToMatrix3(live.qw, live.qx, live.qy, live.qz);
+        const dir = mulMat3Vec(Rm, [0, 0, 1]);
+        const dM = Math.max(0.06, Math.min(3.8, live.distMm / 1000));
+        const tip = [dir[0] * dM, dir[1] * dM, dir[2] * dM];
+        const col = live.validRange ? (lidar.scanning ? 'rgba(34, 197, 94, 0.95)' : 'rgba(56, 189, 248, 0.85)') : 'rgba(245, 158, 11, 0.65)';
+        drawSeg([0, 0, 0], tip, col, 2.0, live.validRange ? [] : [4, 4]);
+        const ptTip = proj(tip);
+        if (ptTip) {
+          ctx.fillStyle = live.validRange ? (lidar.scanning ? '#22c55e' : '#38bdf8') : '#f59e0b';
+          ctx.beginPath(); ctx.arc(ptTip.x, ptTip.y, 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      // 5. Status Overlay inside LiDAR viewport
+      ctx.font = '600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.fillStyle = lidar.scanning ? '#22c55e' : '#8ea0bc';
+      ctx.fillText(lidar.scanning ? '● СКАНИРАНЕ АКТИВНО (върти сензора бавно)' : '○ На пауза — натисни „Старт LiDAR скан“', 12, 22);
+
+      if (lidar.points.length === 0) {
+        ctx.fillStyle = 'rgba(142, 160, 188, 0.65)';
+        ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Свържи Fortivs-VBT-1, натисни „Старт LiDAR скан“ и насочвай сензора към бюрото, стените и тавана.', W * 0.5, H * 0.5);
+        ctx.textAlign = 'left';
+      }
+
+      // Update compact stats footer periodically
+      if (Math.floor(nowMs / 250) !== lidar._lastStatTick) {
+        lidar._lastStatTick = Math.floor(nowMs / 250);
+        $('lidarStats').textContent =
+          `Точки: ${lidar.points.length} · Повърхности: ${lidar.quadCount} · Макс. обхват: ${lidar.maxDist > 0 ? lidar.maxDist.toFixed(2) + ' m' : '—'}`;
+      }
+
+      ctx.restore();
+      requestAnimationFrame(drawLidarView);
+    }
+
+    // LiDAR Camera Orbit Controls
+    const cl = $('lidarCanvas');
+    cl.addEventListener('pointerdown', e => {
+      lidar.cam.dragging = true;
+      lidar.cam.lastX = e.clientX;
+      lidar.cam.lastY = e.clientY;
+      cl.setPointerCapture(e.pointerId);
+    });
+    cl.addEventListener('pointermove', e => {
+      if (!lidar.cam.dragging) return;
+      const dx = e.clientX - lidar.cam.lastX;
+      const dy = e.clientY - lidar.cam.lastY;
+      lidar.cam.lastX = e.clientX;
+      lidar.cam.lastY = e.clientY;
+      lidar.cam.azim -= dx * 0.008;
+      lidar.cam.elev = Math.max(-1.35, Math.min(1.48, lidar.cam.elev + dy * 0.008));
+    });
+    cl.addEventListener('pointerup', () => { lidar.cam.dragging = false; });
+    cl.addEventListener('pointercancel', () => { lidar.cam.dragging = false; });
+    cl.addEventListener('wheel', e => {
+      e.preventDefault();
+      lidar.cam.zoom = Math.max(0.35, Math.min(2.2, lidar.cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08)));
+      $('slLidarZoom').value = Math.round(lidar.cam.zoom * 100);
+    }, { passive: false });
+
+    $('slLidarZoom').addEventListener('input', e => {
+      lidar.cam.zoom = Number(e.target.value) / 100;
+    });
+
+    const LIDAR_CAM_PRESETS = {
+      iso:  { azim: -0.75, elev: 0.48 },
+      top:  { azim: -Math.PI / 2, elev: 1.46 },
+      side: { azim: 0.0,   elev: 0.08 }
+    };
+    document.querySelectorAll('.lidar-cam-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = LIDAR_CAM_PRESETS[btn.dataset.lcam];
+        if (!p) return;
+        lidar.cam.azim = p.azim;
+        lidar.cam.elev = p.elev;
+        document.querySelectorAll('.lidar-cam-btn').forEach(b => b.classList.remove('btn-active'));
+        btn.classList.add('btn-active');
+      });
+    });
+
+    $('btnLidarScan').addEventListener('click', () => {
+      lidar.scanning = !lidar.scanning;
+      $('btnLidarScan').textContent = lidar.scanning ? 'Пауза скан' : 'Старт LiDAR скан';
+      $('btnLidarScan').className = lidar.scanning ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+    });
+    $('btnLidarClear').addEventListener('click', lidarClear);
+
+    // Export scanned 3D environment as standard ASCII .PLY (opens in Blender / MeshLab / CloudCompare)
+    $('btnLidarPly').addEventListener('click', () => {
+      if (lidar.points.length === 0) return;
+      const colorMode = $('selLidarColor').value;
+      const lines = [
+        'ply',
+        'format ascii 1.0',
+        'comment Fortivs-VBT-1 Experimental VL53L1X+IMU 3D Scan',
+        'element vertex ' + lidar.points.length,
+        'property float x',
+        'property float y',
+        'property float z',
+        'property uchar red',
+        'property uchar green',
+        'property uchar blue',
+        'end_header'
+      ];
+      for (const pt of lidar.points) {
+        const [r, g, b] = lidarPointRgb(pt, colorMode);
+        lines.push(`${pt.x.toFixed(4)} ${pt.y.toFixed(4)} ${pt.z.toFixed(4)} ${r} ${g} ${b}`);
+      }
+      const blob = new Blob([lines.join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'fortivs_lidar_scan_' + new Date().toISOString().replace(/[:.]/g, '-') + '.ply';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    $('btnRec').addEventListener('click', () => {
+      if (!recording) {
+        recordedRows = [];
+        recording = true;
+        $('btnRec').textContent = 'Стоп и свали CSV';
+        $('btnRec').className = 'btn btn-danger btn-sm';
+        $('recInfo').textContent = 'Записва…';
+      } else {
+        recording = false;
+        $('btnRec').textContent = 'Старт CSV запис';
+        $('btnRec').className = 'btn btn-rec btn-sm';
+        if (recordedRows.length > 0) {
+          const header = 'seq,timestamp_ms,distance_mm,corrected_mm,lin_accel_z_mg,roll_deg,pitch_deg,yaw_deg,cos_theta,signal_mcps,range_status,flags,roi_size\n';
+          const blob = new Blob([header + recordedRows.join('\n')], { type: 'text/csv;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'fortivs_vbt1_' + new Date().toISOString().replace(/[:.]/g, '-') + '.csv';
+          a.click();
+          URL.revokeObjectURL(url);
+        }
+      }
+    });
+
+    updateCalLabel();
+    requestAnimationFrame(draw3dView);
+    requestAnimationFrame(drawLidarView);
+    requestAnimationFrame(drawTunnel);
+  </script>
+</body>
+</html>
