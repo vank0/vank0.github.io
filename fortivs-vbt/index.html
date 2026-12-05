@@ -169,6 +169,46 @@
     .tempo-inputs span { color: var(--muted); font-weight: 700; }
     .tempo-inputs input { width: 46px; padding: 4px 5px; font-size: 0.82rem; }
     .divider { border-top: 1px solid var(--border); padding-top: 10px; }
+    /* v1.8.1: the parts' health — the whole wiring, every pin; the problem lights up where it is */
+    .health-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    #healthSvg { width: 100%; min-width: 700px; height: auto; display: block; }   /* a phone scrolls it sideways */
+    #healthSvg text { font-family: inherit; fill: var(--text); font-size: 13px; pointer-events: none; }
+    #healthSvg .small { font-size: 11px; fill: var(--muted); }
+    #healthSvg .pinl { font-size: 11px; font-weight: 600; }
+    #healthSvg .pinl.free { fill: var(--muted); font-weight: 400; }
+    #healthSvg .board { fill: #0c2a1f; stroke: #1f5c45; stroke-width: 1.5; }
+    #healthSvg .strip { fill: rgba(255, 255, 255, .04); }
+    #healthSvg .halo { fill: none; stroke: var(--card); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
+    #healthSvg .w { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: opacity .15s; }
+    #healthSvg .pad { stroke: #0b1220; stroke-width: 1.5; transition: opacity .15s; }
+    #healthSvg .pad.free { fill: transparent; stroke: var(--muted); }
+    #healthSvg .dot { transition: opacity .15s; }
+    #healthSvg [data-net], #healthSvg [data-free] { cursor: help; }
+    #healthSvg.hl [data-net]:not(.on), #healthSvg.hl [data-free]:not(.on) { opacity: .15; }
+    #healthSvg .w.blocked { stroke: var(--red) !important; stroke-width: 4; stroke-dasharray: 10 7; animation: wireFlow .8s linear infinite; }
+    @keyframes wireFlow { to { stroke-dashoffset: -17; } }
+    #healthSvg .faded { opacity: .3; stroke-dasharray: 5 5; }
+    #healthSvg .part { cursor: pointer; outline: none; }
+    #healthSvg .part .body { fill: var(--card-2); stroke: var(--border); stroke-width: 2; transition: stroke .2s, fill .2s; }
+    #healthSvg .part:hover .body, #healthSvg .part:focus-visible .body { stroke-width: 3; }
+    #healthSvg .part.sel .body { stroke-width: 3.5; }
+    #healthSvg .part.ok .body { stroke: var(--green); fill: rgba(34, 197, 94, .08); }
+    #healthSvg .part.missing .body { stroke: var(--muted); stroke-dasharray: 6 5; fill: transparent; }
+    #healthSvg .part.fault .body { stroke: var(--red); fill: rgba(239, 68, 68, .12); }
+    #healthSvg .part.bus .body { stroke: var(--amber); fill: rgba(245, 158, 11, .1); }
+    #healthSvg .badge { font-size: 13px; font-weight: 800; }
+    #healthSvg .part.ok .badge { fill: var(--green); }
+    #healthSvg .part.fault .badge { fill: var(--red); }
+    #healthSvg .part.bus .badge { fill: var(--amber); }
+    #healthSvg .part.missing .badge, #healthSvg .part.unknown .badge { fill: var(--muted); }
+    #healthSvg .part.fault .body, #healthSvg .part.bus .body { animation: partPulse 1.4s ease-in-out infinite; }
+    @keyframes partPulse { 50% { stroke-opacity: .35; } }
+    #healthSvg .sym { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+    @media (prefers-reduced-motion: reduce) { #healthSvg .w.blocked, #healthSvg .part .body { animation: none !important; } }
+    .health-net { min-height: 1.3em; }
+    .health-detail { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-2); display: flex; flex-direction: column; gap: 6px; }
+    .health-detail ol { margin: 4px 0 0; padding-left: 20px; color: var(--text); font-size: 0.84rem; line-height: 1.5; }
+    .health-detail p { margin: 0; font-size: 0.86rem; line-height: 1.5; }
     /* v1.7/v1.8: the 0.91" OLED — a mirror of what the device shows, and the custom screen editor */
     .oled-frame { position: relative; padding: 14px 12px; border-radius: 12px; background: #0b1a33; border: 1px solid #1d3a66; }
     .oled-frame canvas { image-rendering: pixelated; background: #000; border: 0; border-radius: 4px; aspect-ratio: 4 / 1; height: auto; }
@@ -242,6 +282,20 @@
         <div class="val"><span id="vBatt">&mdash;</span><span class="unit">%</span><span id="vChg" class="unit"></span></div>
         <div class="sub" id="vStatus">BLE: изчаква</div>
       </div>
+    </div>
+
+    <!-- v1.8.1: the parts' health -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="row-between">
+        <div>
+          <h2>Състояние на сензора</h2>
+          <div class="sub">Цялото свързване, всеки пин. Посочи кабел или пин, за да видиш връзката; цъкни част за подробности (фърмуер v1.8.1+).</div>
+        </div>
+        <span id="pHealth" class="pill">Несвързан</span>
+      </div>
+      <div class="health-wrap"><svg id="healthSvg" viewBox="0 0 920 470" role="group" aria-label="Схема на свързване: XIAO, лазер, дисплей, зумер"></svg></div>
+      <div class="mono health-net" id="healthNet">XIAO отгоре, с компонентите и USB-C нагоре. Батерията е запоена отдолу (BAT+ / BAT−).</div>
+      <div class="health-detail" id="healthDetail" aria-live="polite"></div>
     </div>
 
     <!-- 3D LIVE SENSOR TWIN -->
@@ -562,6 +616,7 @@
     const VBT_CTRL_CHAR_UUID   = '76627402-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_EVENT_CHAR_UUID  = '76627404-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_DISPLAY_CHAR_UUID = '76627405-1fb5-459e-8fcc-c5c9c331914b'; // v1.7: the optional OLED
+    const VBT_HEALTH_CHAR_UUID  = '76627406-1fb5-459e-8fcc-c5c9c331914b'; // v1.8.1: what each part is doing
 
     const RANGE_LABELS = {
       0: ['OK', 'ok'],
@@ -799,7 +854,7 @@
       $('btnFind').disabled = !connected;
       $('btnSleep').disabled = !connected;
       $('btnRec').disabled = !connected;
-      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); }
+      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); }
       $('btnEditSend').disabled = !connected;
       $('vStatus').textContent = connected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'BLE: прекъснат';
       if (!connected) {
@@ -841,6 +896,13 @@
           hasDisplay = (await displayChar.readValue()).getUint8(0) === 1;
         } catch (_) { displayChar = null; }
         setDisplayPill(displayChar ? (hasDisplay ? 'ok' : 'none') : 'old');
+        // v1.8.1: the parts' health, read now and notified on every change
+        try {
+          const hc = await service.getCharacteristic(VBT_HEALTH_CHAR_UUID);
+          hc.addEventListener('characteristicvaluechanged', (e) => onHealth(e.target.value));
+          onHealth(await hc.readValue());
+          await hc.startNotifications().catch(() => {});
+        } catch (_) { health.old = true; renderHealth(); }
 
         lastSeq16 = null;
         unwrappedSeq = 0;
@@ -2134,6 +2196,192 @@
     });
     $('btnSleep').addEventListener('click', () => sendCtrl([0xFF]));
 
+
+    // =========================================================================
+    // v1.8.1: THE PARTS' HEALTH — [1, imu, laser, display, buzzer, bus] from "VBT Health" (README 4.9)
+    // =========================================================================
+    const PART_STATES = ['missing', 'ok', 'fault', 'bus'];
+    const health = { imu: 'unknown', laser: 'unknown', display: 'unknown', buzzer: 'unknown', bus: null, old: false, sel: null };
+    const BADGE = { ok: 'наред', missing: 'няма', fault: 'не отговаря', bus: 'недостъпен', unknown: '?' };
+    const PART_TITLE = { imu: 'Чип за движение (IMU)', laser: 'Лазер VL53L1X', display: 'Дисплей OLED', buzzer: 'Зумер' };
+
+    // ---- the wiring, as docs/hardware.md has it (sections 2, 8.2, 9.1) ----
+    const NET = {
+      v33:  { c: '#f87171', t: '3V3 (захранване): XIAO 3V3 → бредборд → лазер VIN, дисплей VCC, зумер +' },
+      gnd:  { c: '#cbd5e1', t: 'GND (маса): XIAO GND → бредборд → лазер GND, дисплей GND, емитер (E) на транзистора' },
+      sda:  { c: '#facc15', t: 'SDA (данни на I²C): XIAO D4 → бредборд → лазер SDA, дисплей SDA' },
+      scl:  { c: '#60a5fa', t: 'SCL (такт на I²C): XIAO D5 → бредборд → лазер SCL, дисплей SCL' },
+      d0:   { c: '#c084fc', t: 'D0 → резистор 1 kΩ: управлява зумера' },
+      base: { c: '#c084fc', t: 'Резистор 1 kΩ → база (B) на транзистора' },
+      col:  { c: '#fb923c', t: 'Зумер − → колектор (C) на транзистора' },
+    };
+    // [net, points, part it belongs to (faded when that part is missing)]
+    const WIRES = [
+      ['gnd', [[380, 145], [440, 145], [440, 185], [470, 185]]],
+      ['v33', [[380, 185], [410, 185], [410, 125], [455, 125], [455, 145], [470, 145]]],
+      ['sda', [[210, 265], [178, 265], [178, 415], [462, 415], [462, 265], [470, 265]]],
+      ['scl', [[210, 305], [190, 305], [190, 400], [450, 400], [450, 225], [470, 225]]],
+      ['v33', [[470, 145], [730, 145]]], ['gnd', [[470, 185], [730, 185]]],
+      ['scl', [[470, 225], [730, 225]]], ['sda', [[470, 265], [730, 265]]],
+      ['gnd', [[505, 320], [505, 185]], 'display'], ['v33', [[545, 320], [545, 145]], 'display'],
+      ['scl', [[585, 320], [585, 225]], 'display'], ['sda', [[625, 320], [625, 265]], 'display'],
+      ['d0', [[210, 105], [180, 105], [180, 118]], 'buzzer'], ['base', [[180, 158], [180, 190], [142, 190]], 'buzzer'],
+      ['col', [[112, 168], [112, 134]], 'buzzer'],
+      ['v33', [[112, 86], [112, 40], [455, 40], [455, 125]], 'buzzer'],
+      ['gnd', [[112, 212], [112, 240], [40, 240], [40, 22], [465, 22], [465, 185]], 'buzzer'],
+    ];
+    const DOTS = [['v33', 455, 125, 'buzzer'], ['gnd', 465, 185, 'buzzer'], ['gnd', 505, 185, 'display'], ['v33', 545, 145, 'display'], ['scl', 585, 225, 'display'], ['sda', 625, 265, 'display']];
+    // [x, y, label, net or null (free), label placement, part]
+    const PINS = [
+      ...['D0', 'D1', 'D2', 'D3', 'D4 SDA', 'D5 SCL', 'D6'].map((l, i) => [210, 105 + 40 * i, l, ['d0', null, null, null, 'sda', 'scl', null][i], 'in-r']),
+      ...['5V', 'GND', '3V3', 'D10', 'D9', 'D8', 'D7'].map((l, i) => [380, 105 + 40 * i, l, [null, 'gnd', 'v33', null, null, null, null][i], 'in-l']),
+      ...['VIN', 'GND', 'SCL', 'SDA', 'GPIO1', 'XSHUT'].map((l, i) => [730, 145 + 40 * i, l, ['v33', 'gnd', 'scl', 'sda', null, null][i], 'in-r', 'laser']),
+      ...['GND', 'VCC', 'SCL', 'SDA'].map((l, i) => [505 + 40 * i, 320, l, ['gnd', 'v33', 'scl', 'sda'][i], 'below', 'display']),
+      [112, 86, '+', 'v33', 'right', 'buzzer'], [112, 134, '−', 'col', 'right', 'buzzer'],
+      [142, 190, 'B', 'base', 'above', 'buzzer'], [112, 168, 'C', 'col', 'left', 'buzzer'], [112, 212, 'E', 'gnd', 'left', 'buzzer'],
+      [180, 118, '', 'd0', 'none', 'buzzer'], [180, 158, '', 'base', 'none', 'buzzer'],
+    ];
+    function buildHealthSvg() {
+      const pts = (p) => p.map(([x, y]) => `${x},${y}`).join(' ');
+      const of = (part) => (part ? ` data-of="${part}"` : '');
+      let h = '';
+      // the board, with its USB-C and the IMU inside
+      h += '<rect x="266" y="52" width="58" height="20" rx="4" fill="#3b4a5e" /><text x="295" y="66" text-anchor="middle" class="small" style="fill: var(--text)">USB-C</text>';
+      h += '<rect class="board" x="210" y="70" width="170" height="310" rx="14" />';
+      h += '<text x="295" y="150" text-anchor="middle">XIAO</text><text x="295" y="166" text-anchor="middle" class="small">nRF52840</text><text x="295" y="180" text-anchor="middle" class="small">Sense</text>';
+      h += '<g class="part unknown" data-part="imu" tabindex="0" role="button"><rect class="body" x="268" y="236" width="60" height="78" rx="8" /><text x="298" y="260" text-anchor="middle">IMU</text><text x="298" y="276" text-anchor="middle" class="small">LSM6DS3</text><text x="298" y="300" text-anchor="middle" class="badge">?</text></g>';
+      // the breadboard: four rows that every module shares
+      h += '<text x="590" y="118" text-anchor="middle" class="small">бредборд: общите редове</text>';
+      for (const [y, l] of [[145, '3V3'], [185, 'GND'], [225, 'SCL'], [265, 'SDA']]) h += `<rect class="strip" x="470" y="${y - 9}" width="240" height="18" rx="9" /><text x="476" y="${y - 12}" class="small">${l}</text>`;
+      // the laser and the display
+      h += '<g class="part unknown" data-part="laser" tabindex="0" role="button"><rect class="body" x="730" y="120" width="170" height="250" rx="10" /><text x="855" y="168" text-anchor="middle">Лазер</text><text x="855" y="186" text-anchor="middle">VL53L1X</text><text x="855" y="204" text-anchor="middle" class="small">адрес 0x29</text><text x="855" y="244" text-anchor="middle" class="badge">?</text></g>';
+      h += '<g class="part unknown" data-part="display" tabindex="0" role="button"><rect class="body" x="485" y="320" width="170" height="82" rx="10" /><text x="570" y="364" text-anchor="middle">Дисплей OLED</text><text x="570" y="378" text-anchor="middle" class="small">0x3C · по желание</text><text x="570" y="395" text-anchor="middle" class="badge">?</text></g>';
+      // the buzzer, its transistor (NPN, base to the right) and the 1 kOhm resistor
+      h += '<g class="part unknown" data-part="buzzer" tabindex="0" role="button"><circle class="body" cx="112" cy="110" r="24" /><text x="112" y="114" text-anchor="middle" class="small" style="fill: var(--text)">Зумер</text>'
+        + '<circle class="sym" cx="120" cy="190" r="22" /><line class="sym" x1="128" y1="178" x2="128" y2="202" /><line class="sym" x1="142" y1="190" x2="128" y2="190" />'
+        + '<polyline class="sym" points="128,184 112,172 112,168" /><polyline class="sym" points="128,196 112,208 112,212" /><text x="78" y="194" text-anchor="middle" class="small">NPN</text>'
+        + '<rect class="sym" x="174" y="118" width="12" height="40" rx="2" /><text x="168" y="142" text-anchor="end" class="small">1 kΩ</text>'
+        + '<text x="112" y="262" text-anchor="middle" class="badge">?</text></g>';
+      // the wires: a halo under each, so a crossing reads as over/under, not as a joint
+      for (const [net, p, part] of WIRES) h += `<polyline class="halo" points="${pts(p)}" /><polyline class="w" data-net="${net}"${of(part)} stroke="${NET[net].c}" points="${pts(p)}" />`;
+      for (const [net, x, y, part] of DOTS) h += `<circle class="dot" data-net="${net}"${of(part)} cx="${x}" cy="${y}" r="5" fill="${NET[net].c}" />`;
+      // every pin: filled in its wire's colour, hollow when free
+      for (const [x, y, l, net, place, part] of PINS) {
+        h += net ? `<rect class="pad" data-net="${net}"${of(part)} x="${x - 6}" y="${y - 6}" width="12" height="12" rx="2" fill="${NET[net].c}" />`
+                 : `<rect class="pad free" data-free="${l}"${of(part)} x="${x - 6}" y="${y - 6}" width="12" height="12" rx="2" />`;
+        const pos = { 'in-r': [x + 13, y + 4, 'start'], 'in-l': [x - 13, y + 4, 'end'], below: [x, y + 22, 'middle'], above: [x + 4, y - 10, 'start'], left: [x - 10, y + 4, 'end'], right: [x + 10, y + 4, 'start'] }[place];
+        if (pos) h += `<text x="${pos[0]}" y="${pos[1]}" text-anchor="${pos[2]}" class="pinl${net ? '' : ' free'}">${l}</text>`;
+      }
+      $('healthSvg').innerHTML = h;
+    }
+    buildHealthSvg();
+
+    // pointing at a wire or a pin lights its whole net and says where it goes
+    const NET_HINT = 'XIAO отгоре, с компонентите и USB-C нагоре. Батерията е запоена отдолу (BAT+ / BAT−).';
+    $('healthSvg').addEventListener('pointerover', (e) => {
+      const el = e.target.closest('[data-net], [data-free]');
+      const svg = $('healthSvg');
+      if (!el) { svg.classList.remove('hl'); $('healthNet').textContent = NET_HINT; return; }
+      const net = el.dataset.net, free = el.dataset.free;
+      svg.classList.add('hl');
+      svg.querySelectorAll('[data-net], [data-free]').forEach((x) => x.classList.toggle('on', net ? x.dataset.net === net : x === el));
+      $('healthNet').textContent = net ? NET[net].t : `${free}: свободен, не е свързан`;
+    });
+    $('healthSvg').addEventListener('pointerleave', () => { $('healthSvg').classList.remove('hl'); $('healthNet').textContent = NET_HINT; });
+
+    function healthText(part, st) {
+      const busLine = health.bus === 'sda' ? 'SDA (D4)' : 'SCL (D5)';
+      if (st === 'unknown') return { p: health.old ? 'Фърмуерът е по-стар от v1.8.1 и не казва състоянието на частите. Качи новия фърмуер.' : 'Свържи сензора, за да видиш състоянието.' };
+      if (st === 'bus') return {
+        p: `Шината I²C е блокирана: чип държи линията ${busLine} ниско, затова до лазера и дисплея не се стига. Почти винаги става, когато дисплеят или лазерът се откачат или закачат, докато платката е включена: чипът „заключва“ и стои така, докато има ток. Рестарт не помага, защото батерията държи захранването.`,
+        steps: ['Изключи захранването напълно: откачи USB и батерията (или превключвателя ѝ) за 5 s.', 'Включи го пак. Ако мине, всичко светва в зелено.', 'Ако не мине, откачи дисплея (при изключено захранване!) и опитай пак: така ще видиш кой чип е виновен.', 'Провери кабелите: SDA към D4, SCL към D5, VCC към 3V3, GND към GND. Разменени SDA и SCL също блокират шината.'],
+      };
+      const T = {
+        imu: {
+          ok: 'Вграденият чип за движение отговаря. От него идват наклонът, ускорението и почукването.',
+          fault: 'Вграденият чип за движение не отговаря. Той е вътре в платката: кабел тук не помага.',
+          fault_steps: ['Изключи и включи захранването (USB и батерия).', 'Ако остане така, платката може да е повредена.'],
+        },
+        laser: {
+          ok: 'Лазерът отговаря на адрес 0x29 и мери.',
+          missing: 'На адрес 0x29 никой не отговаря: лазерът не е свързан или някой кабел е отпаднал.',
+          missing_steps: ['Изключи захранването.', 'Провери 4-те кабела на лазера: VIN към 3V3, GND към GND, SDA към D4, SCL към D5.', 'Включи го пак.'],
+          fault: 'Нещо отговаря на адрес 0x29, но не като VL53L1X, или лазерът спря да мери по време на работа (откачен кабел, лош контакт).',
+          fault_steps: ['Изключи захранването и провери кабелите на лазера.', 'Включи го пак. Лазер, закачен по време на работа, иска рестарт.'],
+        },
+        display: {
+          ok: 'Дисплеят отговаря на адрес 0x3C.',
+          missing: 'Няма дисплей на адрес 0x3C. Дисплеят е по желание: без него всичко работи.',
+          fault: 'Дисплеят спря да отговаря (откачен?). Сензорът го търси на всеки 2 s и го настройва наново, щом се появи.',
+          fault_steps: ['Не го закачай, докато платката е включена: това заключва шината.', 'Изключи захранването, закачи дисплея и го включи пак.'],
+        },
+        buzzer: {
+          ok: 'Нещо дърпа D0 надолу: базата на транзистора или оптронът на зумера. Значи зумерът е свързан.',
+          missing: 'D0 стои на 3,3 V: към него не е свързано нищо. Зумерът е по желание: без него просто няма звук.',
+        },
+      };
+      const t = T[part];
+      return { p: t[st] || '', steps: t[st + '_steps'] };
+    }
+    function onHealth(dv) {
+      if (!dv || dv.byteLength < 6 || dv.getUint8(0) !== 1) return;
+      const st = (i) => PART_STATES[dv.getUint8(i)] || 'fault';
+      Object.assign(health, { imu: st(1), laser: st(2), display: st(3), buzzer: st(4), bus: ['free', 'scl', 'sda'][dv.getUint8(5)] || 'scl', old: false });
+      renderHealth();
+    }
+    function resetHealth() { Object.assign(health, { imu: 'unknown', laser: 'unknown', display: 'unknown', buzzer: 'unknown', bus: null, old: false }); renderHealth(); }
+    function renderHealth() {
+      const svg = $('healthSvg');
+      const parts = ['laser', 'imu', 'display', 'buzzer'];
+      // the first part in trouble is the one explained, unless one was picked
+      const bad = parts.find((k) => health[k] === 'fault' || health[k] === 'bus') || parts.find((k) => k === 'laser' && health[k] === 'missing');
+      const sel = health.sel || bad || 'laser';
+      for (const k of parts) {
+        const g = svg.querySelector(`[data-part="${k}"]`);
+        g.setAttribute('class', `part ${health[k]}${k === sel ? ' sel' : ''}`);
+        g.querySelector('.badge').textContent = BADGE[health[k]];
+        g.setAttribute('aria-label', `${PART_TITLE[k]}: ${BADGE[health[k]]}`);
+      }
+      // the blocked line runs red; a missing part's wires go faint
+      svg.querySelectorAll('.w').forEach((w) => w.classList.toggle('blocked', !!health.bus && w.dataset.net === health.bus));
+      svg.querySelectorAll('[data-of]').forEach((x) => x.classList.toggle('faded', health[x.dataset.of] === 'missing'));
+      const blocked = health.bus === 'scl' || health.bus === 'sda';
+      // a phone sees part of the diagram: bring the picked part into view
+      const wrap = svg.parentElement, room = wrap.scrollWidth - wrap.clientWidth;
+      if (room > 0) wrap.scrollLeft = sel === 'buzzer' ? 0 : sel === 'imu' ? room / 3 : room;
+      const pill = $('pHealth');
+      if (health.laser === 'unknown') [pill.textContent, pill.className] = [health.old ? 'Стар фърмуер' : 'Несвързан', health.old ? 'pill warn' : 'pill'];
+      else if (blocked) [pill.textContent, pill.className] = [`Шината е блокирана (${health.bus === 'sda' ? 'SDA' : 'SCL'})`, 'pill err'];
+      else if (bad || health.laser !== 'ok') [pill.textContent, pill.className] = [`Проблем: ${PART_TITLE[bad || 'laser'].split(' ')[0].toLowerCase()}`, 'pill err'];
+      else [pill.textContent, pill.className] = ['Всичко е наред', 'pill ok'];
+      const txt = healthText(sel, health[sel]);
+      const d = $('healthDetail');
+      d.innerHTML = '';
+      const head = document.createElement('div');
+      head.className = 'row-between';
+      head.innerHTML = '<strong></strong><span class="pill"></span>';
+      head.querySelector('strong').textContent = PART_TITLE[sel];
+      const sp = head.querySelector('.pill');
+      sp.textContent = BADGE[health[sel]];
+      sp.className = 'pill ' + ({ ok: 'ok', fault: 'err', bus: 'warn', missing: '' }[health[sel]] || '');
+      const p = document.createElement('p');
+      p.textContent = txt.p;
+      d.append(head, p);
+      if (txt.steps) {
+        const ol = document.createElement('ol');
+        for (const st of txt.steps) { const li = document.createElement('li'); li.textContent = st; ol.append(li); }
+        d.append(ol);
+      }
+    }
+    $('healthSvg').addEventListener('click', (e) => {
+      const g = e.target.closest('[data-part]');
+      if (g) { health.sel = g.dataset.part; renderHealth(); }
+    });
+    $('healthSvg').addEventListener('keydown', (e) => {
+      const g = e.target.closest('[data-part]');
+      if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); health.sel = g.dataset.part; renderHealth(); }
+    });
+    renderHealth();
 
     // =========================================================================
     // v1.7/v1.8: THE 0.91" OLED — scenes, a mirror drawn like the firmware, a custom screen editor
