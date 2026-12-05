@@ -169,6 +169,18 @@
     .tempo-inputs span { color: var(--muted); font-weight: 700; }
     .tempo-inputs input { width: 46px; padding: 4px 5px; font-size: 0.82rem; }
     .divider { border-top: 1px solid var(--border); padding-top: 10px; }
+    /* v1.7/v1.8: the 0.91" OLED — a mirror of what the device shows, and the custom screen editor */
+    .oled-frame { position: relative; padding: 14px 12px; border-radius: 12px; background: #0b1a33; border: 1px solid #1d3a66; }
+    .oled-frame canvas { image-rendering: pixelated; background: #000; border: 0; border-radius: 4px; aspect-ratio: 4 / 1; height: auto; }
+    .oled-frame.breathing canvas { animation: oledBreath 1.2s ease-in-out infinite; }
+    @keyframes oledBreath { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
+    #editCanvas { cursor: crosshair; touch-action: none; }
+    .tool-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .tool-row .btn.on { border-color: var(--accent); background: rgba(56, 189, 248, 0.15); color: var(--accent); }
+    .scene-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+    .scene-box { padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-2); display: flex; flex-direction: column; gap: 8px; }
+    .scene-box .controls input[type="number"] { width: 64px; }
+    input[type="text"] { background: #0d1320; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; font-size: 0.82rem; }
     .check-lbl {
       display: inline-flex;
       align-items: center;
@@ -462,6 +474,86 @@
         <div class="mono" id="wakeInfo">Wake Lock: неактивен</div>
       </div>
     </div>
+
+    <!-- v1.7/v1.8: the 0.91" OLED -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
+      <div class="row-between">
+        <div>
+          <h2>Дисплей 0,91&quot; OLED</h2>
+          <div class="sub">128&times;32, SSD1306 на шината на лазера (фърмуер v1.7+). Огледалото показва какво светва на сензора, нарисувано със същия шрифт.</div>
+        </div>
+        <span id="pDisplay" class="pill">Несвързан</span>
+      </div>
+      <div class="oled-frame" id="mirrorFrame"><canvas id="mirrorCanvas" width="512" height="128"></canvas></div>
+      <div class="scene-grid">
+        <div class="scene-box">
+          <div class="lbl">Серия</div>
+          <div class="controls">
+            <label class="mono">повт. <input id="scReps" type="number" min="0" max="99" value="7" /></label>
+            <label class="mono">m/s <input id="scMps" type="number" min="0.05" max="2.5" step="0.01" value="0.47" /></label>
+          </div>
+          <div class="controls">
+            <label class="mono">загуба % <input id="scLoss" type="number" min="0" max="99" value="21" /></label>
+            <label class="mono">праг % <input id="scStop" type="number" min="0" max="60" value="20" /></label>
+          </div>
+          <div class="controls"><button class="btn btn-sm" id="btnScReps">Покажи серията</button><button class="btn btn-sm" id="btnScStop">СПРИ</button></div>
+        </div>
+        <div class="scene-box">
+          <div class="lbl">Почивка</div>
+          <div class="controls"><label class="mono">секунди <input id="scRest" type="number" min="5" max="900" value="90" /></label></div>
+          <div class="controls"><button class="btn btn-sm" id="btnScRest">Пусни почивката</button></div>
+          <div class="mono">Сензорът брои сам; в края „ДАЙ!“.</div>
+        </div>
+        <div class="scene-box">
+          <div class="lbl">Екранът</div>
+          <div class="controls"><button class="btn btn-sm" id="btnScStatus">Статус</button><button class="btn btn-sm" id="btnScOff">Изгаси</button></div>
+          <div class="controls">
+            <label class="mono">контраст <input id="scContrast" type="range" min="1" max="255" value="143" /></label>
+            <label class="check-lbl"><input id="scFlip" type="checkbox" /> обърнат 180&deg;</label>
+          </div>
+          <div class="mono">„Намери“ (горе) кара екрана да пулсира.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- v1.8: a custom screen -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="row-between">
+        <div>
+          <h2>Редактор на екран</h2>
+          <div class="sub">Рисувай пиксел по пиксел 128&times;32 и го изпрати на сензора (v1.8: на 31 парчета по 17 байта). Работи и без връзка.</div>
+        </div>
+        <span id="editInfo" class="mono">0 светещи пиксела</span>
+      </div>
+      <div class="tool-row" id="editTools">
+        <button class="btn btn-sm on" data-tool="pen">Молив</button>
+        <button class="btn btn-sm" data-tool="erase">Гума</button>
+        <button class="btn btn-sm" data-tool="line">Линия</button>
+        <button class="btn btn-sm" data-tool="rect">Рамка</button>
+        <button class="btn btn-sm" data-tool="fill">Плътен</button>
+        <button class="btn btn-sm" data-tool="text">Текст</button>
+        <input id="editText" type="text" value="FORTIVS" maxlength="21" style="width: 130px;" />
+        <select id="editTextSize"><option value="1">1&times;</option><option value="2" selected>2&times;</option><option value="3">3&times;</option><option value="4">4&times;</option></select>
+      </div>
+      <div class="oled-frame"><canvas id="editCanvas" width="640" height="160"></canvas></div>
+      <div class="tool-row">
+        <button class="btn btn-sm" id="btnEditUndo">Отмени</button>
+        <button class="btn btn-sm" id="btnEditInvert">Инвертирай</button>
+        <button class="btn btn-sm" id="btnEditClear">Изчисти</button>
+        <select id="editPreset"><option value="">Шаблон&hellip;</option><option value="logo">FORTIVS</option><option value="heart">Сърце</option><option value="checker">Шахмат (тест)</option><option value="frame">Рамка и кръст (тест)</option></select>
+        <label class="check-lbl"><input id="editGrid" type="checkbox" checked /> мрежа</label>
+        <button class="btn btn-sm" id="btnEditSave">Запази</button>
+        <button class="btn btn-sm" id="btnEditLoad">Зареди</button>
+        <button class="btn btn-sm" id="btnEditCopy">Копирай като C масив</button>
+      </div>
+      <div class="row-between divider">
+        <div class="controls">
+          <label class="mono">за <input id="editSecs" type="number" min="1" max="255" value="30" /> s</label>
+          <button class="btn btn-primary btn-sm" id="btnEditSend" disabled>Покажи на сензора</button>
+        </div>
+        <span id="editSendInfo" class="mono"></span>
+      </div>
+    </div>
   </div>
 
   <script>
@@ -469,6 +561,7 @@
     const VBT_SAMPLE_CHAR_UUID = '76627401-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_CTRL_CHAR_UUID   = '76627402-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_EVENT_CHAR_UUID  = '76627404-1fb5-459e-8fcc-c5c9c331914b';
+    const VBT_DISPLAY_CHAR_UUID = '76627405-1fb5-459e-8fcc-c5c9c331914b'; // v1.7: the optional OLED
 
     const RANGE_LABELS = {
       0: ['OK', 'ok'],
@@ -706,6 +799,8 @@
       $('btnFind').disabled = !connected;
       $('btnSleep').disabled = !connected;
       $('btnRec').disabled = !connected;
+      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); }
+      $('btnEditSend').disabled = !connected;
       $('vStatus').textContent = connected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'BLE: прекъснат';
       if (!connected) {
         endFindUi(null);
@@ -739,6 +834,13 @@
           eventChar = await service.getCharacteristic(VBT_EVENT_CHAR_UUID);
           eventChar.addEventListener('characteristicvaluechanged', onFindEvent);
         } catch (_) { eventChar = null; }
+        // v1.7: the display, if the firmware has it and one is wired (read = [hasDisplay, 1])
+        displayChar = null; hasDisplay = false;
+        try {
+          displayChar = await service.getCharacteristic(VBT_DISPLAY_CHAR_UUID);
+          hasDisplay = (await displayChar.readValue()).getUint8(0) === 1;
+        } catch (_) { displayChar = null; }
+        setDisplayPill(displayChar ? (hasDisplay ? 'ok' : 'none') : 'old');
 
         lastSeq16 = null;
         unwrappedSeq = 0;
@@ -2016,19 +2118,294 @@
       const dv = event.target.value;
       if (dv.byteLength < 6 || dv.getUint8(0) !== 2) return;   // 1 = a jump: not shown here
       const state = dv.getUint8(1);
-      if (state === 1) showFind(dv.getInt8(2), dv.getUint16(4, true));
-      else endFindUi(state === 2 ? 'Намерено!' : 'Спряно');
+      if (state === 1) { showFind(dv.getInt8(2), dv.getUint16(4, true)); mirror.findRssi = dv.getInt8(2); }
+      else { endFindUi(state === 2 ? 'Намерено!' : 'Спряно'); mirrorFindEnd(state === 2); }
     }
     $('btnFind').addEventListener('click', async () => {
       if (eventChar) await eventChar.startNotifications().catch(() => {});
       showFind(0, null);
+      mirrorFindStart();
       await sendCtrl([0x01]);
     });
     $('btnFindStop').addEventListener('click', async () => {
       await sendCtrl([0x01, 0x00]).catch(() => {});
       endFindUi('Спряно');
+      mirrorFindEnd(false);
     });
     $('btnSleep').addEventListener('click', () => sendCtrl([0xFF]));
+
+
+    // =========================================================================
+    // v1.7/v1.8: THE 0.91" OLED — scenes, a mirror drawn like the firmware, a custom screen editor
+    // =========================================================================
+    // The font is the firmware's (firmware/tools/genfont.py --js): 5x7, Latin capitals, digits,
+    // m and s, Bulgarian capitals. The drawing below is a 1:1 port of the sketch's display render
+    // block, so the mirror and the editor show what the panel will.
+    const OLED_FONT = {32:[0,0,0,0,0], 33:[0,0,95,0,0], 37:[35,19,8,100,98], 44:[0,80,48,0,0], 45:[8,8,8,8,8], 46:[0,96,96,0,0], 47:[32,16,8,4,2], 48:[62,81,73,69,62], 49:[0,66,127,64,0], 50:[66,97,81,73,70], 51:[33,65,69,75,49], 52:[24,20,18,127,16], 53:[39,69,69,69,57], 54:[60,74,73,73,48], 55:[1,113,9,5,3], 56:[54,73,73,73,54], 57:[6,73,73,41,30], 58:[0,54,54,0,0], 63:[2,1,81,9,6], 65:[126,9,9,9,126], 66:[127,73,73,73,54], 67:[62,65,65,65,34], 68:[127,65,65,34,28], 69:[127,73,73,73,65], 70:[127,9,9,9,1], 71:[62,65,73,73,122], 72:[127,8,8,8,127], 73:[0,65,127,65,0], 74:[32,64,65,63,1], 75:[127,8,20,34,65], 76:[127,64,64,64,64], 77:[127,2,12,2,127], 78:[127,4,8,16,127], 79:[62,65,65,65,62], 80:[127,9,9,9,6], 81:[62,65,81,33,94], 82:[127,9,25,41,70], 83:[70,73,73,73,49], 84:[1,1,127,1,1], 85:[63,64,64,64,63], 86:[31,32,64,32,31], 87:[63,64,56,64,63], 88:[99,20,8,20,99], 89:[3,4,120,4,3], 90:[97,81,73,69,67], 109:[124,4,24,4,120], 115:[72,84,84,84,32], 1040:[126,9,9,9,126], 1041:[127,73,73,73,49], 1042:[127,73,73,73,54], 1043:[127,1,1,1,1], 1044:[96,62,33,63,96], 1045:[127,73,73,73,65], 1046:[99,20,127,20,99], 1047:[34,65,73,73,54], 1048:[127,16,8,4,127], 1049:[124,33,18,9,124], 1050:[127,8,20,34,65], 1051:[96,30,1,1,127], 1052:[127,2,12,2,127], 1053:[127,8,8,8,127], 1054:[62,65,65,65,62], 1055:[127,1,1,1,127], 1056:[127,9,9,9,6], 1057:[62,65,65,65,34], 1058:[1,1,127,1,1], 1059:[39,72,72,72,63], 1060:[12,18,127,18,12], 1061:[99,20,8,20,99], 1062:[63,32,32,63,96], 1063:[7,8,8,8,127], 1064:[127,64,127,64,127], 1065:[63,32,63,32,127], 1066:[1,127,72,72,48], 1068:[127,72,72,72,48], 1070:[127,8,62,65,62], 1071:[70,41,25,9,127]};
+    let displayChar = null, hasDisplay = false;
+    const OW = 128, OH = 32;
+    function setDisplayPill(state) {
+      const p = $('pDisplay');
+      const map = { off: ['Несвързан', 'pill'], ok: ['Има дисплей', 'pill ok'], none: ['Няма свързан дисплей', 'pill warn'], old: ['Фърмуерът е без дисплей (< v1.7)', 'pill warn'] };
+      [p.textContent, p.className] = map[state] || map.off;
+    }
+
+    // ---- a 1-bit frame in the SSD1306 page layout: index = (y >> 3) * 128 + x, bit y & 7 ----
+    const newFrame = () => new Uint8Array(OW * OH / 8);
+    function px(f, x, y, on = true) {
+      if (x < 0 || y < 0 || x >= OW || y >= OH) return;
+      const i = (y >> 3) * OW + x, b = 1 << (y & 7);
+      if (on) f[i] |= b; else f[i] &= ~b;
+    }
+    const pxGet = (f, x, y) => x >= 0 && y >= 0 && x < OW && y < OH && !!(f[(y >> 3) * OW + x] & (1 << (y & 7)));
+    function fill(f, x, y, w, h, on = true) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) px(f, i, j, on); }
+    function frame(f, x, y, w, h, on = true) { fill(f, x, y, w, 1, on); fill(f, x, y + h - 1, w, 1, on); fill(f, x, y, 1, h, on); fill(f, x + w - 1, y, 1, h, on); }
+    // the device font has capitals only (and m, s): what it can't show turns into its capital, else '?'
+    function glyphFor(ch) {
+      const cp = ch.codePointAt(0);
+      if (OLED_FONT[cp]) return OLED_FONT[cp];
+      const up = ch.toUpperCase().codePointAt(0);
+      return OLED_FONT[up] || OLED_FONT[63];
+    }
+    function text(f, x, y, s, scale = 1, on = true) {
+      for (const ch of s) {
+        const g = glyphFor(ch);
+        for (let c = 0; c < 5; c++) for (let r = 0; r < 7; r++) if ((g[c] >> r) & 1) fill(f, x + c * scale, y + r * scale, scale, scale, on);
+        x += 6 * scale;
+      }
+      return x;
+    }
+    const textWidth = (s, scale = 1) => { const n = [...s].length; return n ? n * 6 * scale - scale : 0; };
+    function circle(f, cx, cy, r) {
+      let x = r, y = 0, e = 1 - r;
+      while (x >= y) {
+        for (const [a, b] of [[x, y], [y, x], [-y, x], [-x, y], [-x, -y], [-y, -x], [y, -x], [x, -y]]) px(f, cx + a, cy + b);
+        y++;
+        if (e < 0) e += 2 * y + 1; else { x--; e += 2 * (y - x) + 1; }
+      }
+    }
+    const mpsText = (mps100) => `${Math.floor(mps100 / 100)},${String(mps100 % 100).padStart(2, '0')} m/s`;
+
+    // ---- the scenes, as the firmware draws them ----
+    function drawReps(f, sc) {
+      let x = text(f, 1, 2, String(sc.reps), 4) + 4;
+      if (sc.mps100) text(f, x, 1, mpsText(sc.mps100));
+      if (sc.lifts.length >= 2) text(f, x, 11, sc.stop ? `-${sc.loss}%/${sc.stop}%` : `-${sc.loss}%`);
+      const top = Math.max(1, ...sc.lifts);
+      sc.lifts.forEach((v, i) => { const h = Math.max(1, Math.floor(v * 11 / top)); fill(f, x + i * 4, OH - h, 3, h); });
+    }
+    function drawStop(f, sc, lit) {
+      if (lit) fill(f, 0, 0, OW, OH);
+      const x = text(f, 3, 5, 'СПРИ', 3, !lit) + 6;
+      text(f, x, 6, `-${sc.loss}%`, 1, !lit);
+      if (sc.stop) text(f, x, 18, `ОТ ${sc.stop}%`, 1, !lit);
+    }
+    function drawRest(f, left, total) {
+      text(f, 2, 6, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`, 3);
+      text(f, 82, 3, 'ПОЧИВКА');
+      frame(f, 82, 15, 44, 9);
+      if (total) fill(f, 84, 17, Math.floor(40 * left / total), 5);
+    }
+    const drawGo = (f) => text(f, Math.floor((OW - textWidth('ДАЙ!', 3)) / 2), 6, 'ДАЙ!', 3);
+    function drawStatus(f) {
+      const pct = Math.min(100, Number($('vBatt').textContent) || 0);
+      frame(f, 1, 2, 20, 10); fill(f, 21, 5, 2, 4); fill(f, 3, 4, Math.floor(16 * pct / 100), 6);
+      text(f, 27, 4, `${pct}%`);
+      const link = isBleConnected ? 'СВЪРЗАН' : 'ЧАКА';
+      text(f, OW - 2 - textWidth(link), 4, link);
+      text(f, 1, 21, (bleDevice?.name || 'Fortivs-VBT').toUpperCase());
+    }
+    function drawFind(f, tMs, rssi) {
+      for (let k = 0; k < 3; k++) circle(f, 12, 16, 1 + (Math.floor(tMs / 60) + k * 5) % 15);
+      fill(f, 11, 15, 3, 3);
+      text(f, 30, 3, 'НАМЕРИ', 2);
+      text(f, 30, 22, 'МЕ');
+      let bars = 0;
+      if (rssi) { const lvl = (rssi + 90) * 5; bars = lvl <= 0 ? 1 : lvl >= 200 ? 5 : Math.floor((lvl + 39) / 40); }
+      for (let i = 0; i < 5; i++) { const h = 2 + i * 2; (i < bars ? fill : frame)(f, 96 + i * 6, 31 - h, 4, h); }
+    }
+    const drawFound = (f) => text(f, Math.floor((OW - textWidth('НАМЕРЕН!', 2)) / 2), 9, 'НАМЕРЕН!', 2);
+
+    // ---- paint a frame onto a canvas like the panel: lit pixels white, a faint grid of the dark ones ----
+    function paint(canvas, f, grid = false) {
+      const g = canvas.getContext('2d'), S = canvas.width / OW;
+      g.fillStyle = '#000'; g.fillRect(0, 0, canvas.width, canvas.height);
+      for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
+        const on = pxGet(f, x, y);
+        if (on) { g.fillStyle = '#eaf4ff'; g.fillRect(x * S, y * S, S - (S > 3 ? 1 : 0), S - (S > 3 ? 1 : 0)); }
+        else if (grid) { g.fillStyle = '#0c1424'; g.fillRect(x * S, y * S, S - 1, S - 1); }
+      }
+    }
+
+    // ---- the mirror: what the device shows, as far as this page knows ----
+    const mirror = { scene: 'off', since: 0, sc: { reps: 0, mps100: 0, loss: 0, stop: 0, lifts: [] }, rest: 0, restTotal: 0, custom: newFrame(), customSec: 30, find: false, findSince: 0, findRssi: 0, foundAt: 0, statusUntil: 0 };
+    function mirrorFindStart() { mirror.find = true; mirror.findSince = performance.now(); mirror.findRssi = 0; }
+    function mirrorFindEnd(found) { mirror.find = false; if (found) mirror.foundAt = performance.now(); }
+    function mirrorTick(now) {
+      const f = newFrame(), age = now - mirror.since;
+      if (mirror.scene === 'stop' && age > 3000) { mirror.scene = 'reps'; mirror.since = now; }
+      if (mirror.scene === 'rest' && age / 1000 >= mirror.rest) { mirror.scene = 'go'; mirror.since = now; }
+      if ((mirror.scene === 'go' && age > 3000) || (mirror.scene === 'reps' && age > 30000) || (mirror.scene === 'custom' && age / 1000 >= mirror.customSec)) mirror.scene = 'off';
+      const found = !mirror.find && mirror.foundAt && now - mirror.foundAt < 2500;
+      $('mirrorFrame').classList.toggle('breathing', mirror.find);
+      if (mirror.find) drawFind(f, now - mirror.findSince, mirror.findRssi);
+      else if (found) drawFound(f);
+      else if (mirror.scene === 'reps') drawReps(f, mirror.sc);
+      else if (mirror.scene === 'stop') drawStop(f, mirror.sc, Math.floor(age / 333) % 2 === 0);
+      else if (mirror.scene === 'rest') drawRest(f, Math.max(0, mirror.rest - Math.floor(age / 1000)), mirror.restTotal);
+      else if (mirror.scene === 'go') drawGo(f);
+      else if (mirror.scene === 'custom') f.set(mirror.custom);
+      else if (now < mirror.statusUntil) drawStatus(f);
+      paint($('mirrorCanvas'), f);
+      requestAnimationFrame(mirrorTick);
+    }
+    requestAnimationFrame(mirrorTick);
+
+    // ---- sending scenes (firmware README 4.8) ----
+    async function sendDisplay(bytes) {
+      if (!displayChar) return false;
+      const arr = new Uint8Array(bytes);
+      if (displayChar.writeValueWithoutResponse) await displayChar.writeValueWithoutResponse(arr);
+      else await displayChar.writeValue(arr);
+      return true;
+    }
+    const u16 = (n) => [n & 0xff, (n >> 8) & 0xff];
+    function sceneFromInputs() {
+      const reps = Math.max(0, Math.min(99, Number($('scReps').value) || 0));
+      const mps = Math.max(0, Number($('scMps').value) || 0);
+      const loss = Math.max(0, Math.min(99, Number($('scLoss').value) || 0));
+      const stop = Math.max(0, Math.min(99, Number($('scStop').value) || 0));
+      // lifts from the fastest down to the last, as a set that lost `loss` %
+      const best = loss < 100 ? mps / (1 - loss / 100) : mps;
+      const n = Math.min(12, reps);
+      const lifts = Array.from({ length: n }, (_, i) => Math.min(255, Math.round((best - (best - mps) * (n > 1 ? i / (n - 1) : 1)) * 100)));
+      return { reps, mps100: Math.round(mps * 100), loss, stop, lifts };
+    }
+    $('btnScReps').addEventListener('click', () => {
+      const sc = sceneFromInputs();
+      Object.assign(mirror, { scene: 'reps', since: performance.now(), sc });
+      sendDisplay([0x01, sc.reps, ...u16(sc.mps100), sc.loss, sc.stop, sc.lifts.length, ...sc.lifts]).catch(() => {});
+    });
+    $('btnScStop').addEventListener('click', () => {
+      const sc = sceneFromInputs();
+      Object.assign(mirror, { scene: 'stop', since: performance.now(), sc });
+      sendDisplay([0x02, sc.loss, sc.stop]).catch(() => {});
+    });
+    $('btnScRest').addEventListener('click', () => {
+      const sec = Math.max(1, Math.min(900, Number($('scRest').value) || 90));
+      Object.assign(mirror, { scene: 'rest', since: performance.now(), rest: sec, restTotal: sec });
+      sendDisplay([0x03, ...u16(sec), ...u16(sec)]).catch(() => {});
+    });
+    $('btnScStatus').addEventListener('click', () => {
+      mirror.scene = 'off'; mirror.statusUntil = performance.now() + 10000;
+      sendDisplay([0x00]).catch(() => {});
+    });
+    const sendConfig = (off = false) => sendDisplay([0x10, Number($('scContrast').value), ($('scFlip').checked ? 1 : 0) | (off ? 2 : 0)]).catch(() => {});
+    $('btnScOff').addEventListener('click', () => { mirror.scene = 'off'; mirror.statusUntil = 0; sendConfig(true); });
+    $('scContrast').addEventListener('change', () => sendConfig());
+    $('scFlip').addEventListener('change', () => sendConfig());
+
+    // ---- the editor ----
+    const ed = { f: newFrame(), tool: 'pen', undo: [], drag: null, preview: null };
+    const edCanvas = $('editCanvas');
+    function edPaint() {
+      const f = ed.preview || ed.f;
+      paint(edCanvas, f, $('editGrid').checked);
+      let n = 0; for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) n += pxGet(f, x, y);
+      $('editInfo').textContent = `${n} светещи пиксела`;
+    }
+    const edPush = () => { ed.undo.push(ed.f.slice()); if (ed.undo.length > 40) ed.undo.shift(); };
+    function edPos(e) {
+      const r = edCanvas.getBoundingClientRect();
+      return [Math.floor((e.clientX - r.left) / r.width * OW), Math.floor((e.clientY - r.top) / r.height * OH)];
+    }
+    function line(f, x0, y0, x1, y1, on = true) {
+      const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+      let e = dx + dy;
+      for (;;) { px(f, x0, y0, on); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+    }
+    function shape(f, a, b) {
+      const [x0, y0] = a, [x1, y1] = b, x = Math.min(x0, x1), y = Math.min(y0, y1), w = Math.abs(x1 - x0) + 1, h = Math.abs(y1 - y0) + 1;
+      if (ed.tool === 'line') line(f, x0, y0, x1, y1);
+      else if (ed.tool === 'rect') frame(f, x, y, w, h);
+      else if (ed.tool === 'fill') fill(f, x, y, w, h);
+    }
+    edCanvas.addEventListener('pointerdown', (e) => {
+      edCanvas.setPointerCapture(e.pointerId);
+      const p = edPos(e);
+      edPush();
+      if (ed.tool === 'text') {
+        text(ed.f, p[0], p[1], $('editText').value, Number($('editTextSize').value));
+        ed.drag = null; edPaint(); return;
+      }
+      ed.drag = { start: p, last: p, erase: ed.tool === 'erase' || (ed.tool === 'pen' && pxGet(ed.f, p[0], p[1]) && e.shiftKey) };
+      if (ed.tool === 'pen' || ed.tool === 'erase') px(ed.f, p[0], p[1], !ed.drag.erase);
+      edPaint();
+    });
+    edCanvas.addEventListener('pointermove', (e) => {
+      if (!ed.drag) {
+        if (ed.tool === 'text') { const p = edPos(e); ed.preview = ed.f.slice(); text(ed.preview, p[0], p[1], $('editText').value, Number($('editTextSize').value)); edPaint(); }
+        return;
+      }
+      const p = edPos(e);
+      if (ed.tool === 'pen' || ed.tool === 'erase') { line(ed.f, ed.drag.last[0], ed.drag.last[1], p[0], p[1], !ed.drag.erase); ed.drag.last = p; ed.preview = null; }
+      else { ed.preview = ed.f.slice(); shape(ed.preview, ed.drag.start, p); }
+      edPaint();
+    });
+    edCanvas.addEventListener('pointerup', (e) => {
+      if (ed.drag && !['pen', 'erase'].includes(ed.tool)) shape(ed.f, ed.drag.start, edPos(e));
+      ed.drag = null; ed.preview = null; edPaint();
+    });
+    edCanvas.addEventListener('pointerleave', () => { if (!ed.drag && ed.preview) { ed.preview = null; edPaint(); } });
+    $('editTools').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tool]'); if (!b) return;
+      ed.tool = b.dataset.tool;
+      $('editTools').querySelectorAll('[data-tool]').forEach((x) => x.classList.toggle('on', x === b));
+    });
+    $('btnEditUndo').addEventListener('click', () => { if (ed.undo.length) { ed.f = ed.undo.pop(); edPaint(); } });
+    $('btnEditInvert').addEventListener('click', () => { edPush(); ed.f = ed.f.map((b) => b ^ 0xff); edPaint(); });
+    $('btnEditClear').addEventListener('click', () => { edPush(); ed.f = newFrame(); edPaint(); });
+    $('editGrid').addEventListener('change', edPaint);
+    $('editPreset').addEventListener('change', (e) => {
+      const v = e.target.value; if (!v) return;
+      edPush(); const f = newFrame();
+      if (v === 'logo') { text(f, Math.floor((OW - textWidth('FORTIVS', 3)) / 2), 2, 'FORTIVS', 3); text(f, Math.floor((OW - textWidth('VBT-1')) / 2), 25, 'VBT-1'); }
+      if (v === 'heart') { for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) { const u = (x - 64) / 13, w = (14 - y) / 11; if ((u * u + w * w - 1) ** 3 - u * u * w * w * w <= 0) px(f, x, y); } }
+      if (v === 'checker') for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) if ((x + y) % 2 === 0) px(f, x, y);
+      if (v === 'frame') { frame(f, 0, 0, OW, OH); line(f, 0, 0, OW - 1, OH - 1); line(f, 0, OH - 1, OW - 1, 0); }
+      ed.f = f; e.target.value = ''; edPaint();
+    });
+    const toHex = (f) => Array.from(f, (b) => b.toString(16).padStart(2, '0')).join('');
+    $('btnEditSave').addEventListener('click', () => { localStorage.setItem('fortivs.oled.custom', toHex(ed.f)); $('editSendInfo').textContent = 'Запазено в този браузър'; });
+    $('btnEditLoad').addEventListener('click', () => {
+      const h = localStorage.getItem('fortivs.oled.custom'); if (!h) { $('editSendInfo').textContent = 'Няма запазен екран'; return; }
+      edPush(); ed.f = Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16)); edPaint();
+    });
+    $('btnEditCopy').addEventListener('click', async () => {
+      const rows = []; for (let i = 0; i < ed.f.length; i += 16) rows.push('  ' + Array.from(ed.f.slice(i, i + 16), (b) => '0x' + b.toString(16).padStart(2, '0')).join(', ') + ',');
+      const c = `// 128x32, SSD1306 page layout (index = (y / 8) * 128 + x, bit y % 8)\nstatic const uint8_t CUSTOM_SCREEN[512] = {\n${rows.join('\n')}\n};\n`;
+      try { await navigator.clipboard.writeText(c); $('editSendInfo').textContent = 'Копирано (512 байта)'; } catch (_) { $('editSendInfo').textContent = 'Копирането не е позволено от браузъра'; }
+    });
+    // the picture in pieces of 17 bytes [0x20, off lo, off hi, ...], then [0x21, seconds] (firmware v1.8)
+    $('btnEditSend').addEventListener('click', async () => {
+      if (!displayChar) { $('editSendInfo').textContent = hasDisplay ? '' : 'Сензорът няма дисплей или фърмуерът е по-стар от v1.8'; return; }
+      const secs = Math.max(1, Math.min(255, Number($('editSecs').value) || 30));
+      $('btnEditSend').disabled = true;
+      try {
+        for (let off = 0; off < ed.f.length; off += 17) {
+          await sendDisplay([0x20, ...u16(off), ...ed.f.slice(off, off + 17)]);
+          $('editSendInfo').textContent = `Пращам… ${Math.min(100, Math.round((off + 17) / ed.f.length * 100))} %`;
+        }
+        await sendDisplay([0x21, secs]);
+        Object.assign(mirror, { scene: 'custom', since: performance.now(), custom: ed.f.slice(), customSec: secs });
+        $('editSendInfo').textContent = `Показано за ${secs} s`;
+      } catch (err) {
+        $('editSendInfo').textContent = 'Грешка: ' + (err.message || err);
+      } finally {
+        $('btnEditSend').disabled = !isBleConnected;
+      }
+    });
+    edPaint();
 
     // =========================================================================
     // EXPERIMENTAL 3D LIDAR POINT-CLOUD & SPHERICAL SURFACE RECONSTRUCTION
