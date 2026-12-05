@@ -298,6 +298,29 @@
       <div class="health-detail" id="healthDetail" aria-live="polite"></div>
     </div>
 
+    <!-- v1.8.2: the device's serial log over BLE -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="row-between">
+        <div>
+          <h2>Диагностичен лог</h2>
+          <div class="sub">Същото, което сензорът пише по USB, но по Bluetooth. Включи го и устройството започва да праща (фърмуер v1.8.2+).</div>
+        </div>
+        <span id="pLog" class="pill">Изключен</span>
+      </div>
+      <pre id="logBox" class="mono" style="margin: 0; max-height: 280px; overflow: auto; white-space: pre-wrap; word-break: break-word; line-height: 1.45; font-size: 12px; opacity: .85;">Свържи се и включи лога.</pre>
+      <div class="row-between divider">
+        <div class="controls">
+          <button class="btn btn-primary btn-sm" id="btnLogOn" disabled>Включи лога</button>
+          <label class="check-lbl"><input id="logFollow" type="checkbox" checked /> следвай края</label>
+        </div>
+        <div class="controls">
+          <button class="btn btn-sm" id="btnLogClear">Изчисти</button>
+          <button class="btn btn-sm" id="btnLogCopy">Копирай</button>
+          <button class="btn btn-sm" id="btnLogSave">Свали .txt</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 3D LIVE SENSOR TWIN -->
     <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
       <div class="row-between">
@@ -617,6 +640,7 @@
     const VBT_EVENT_CHAR_UUID  = '76627404-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_DISPLAY_CHAR_UUID = '76627405-1fb5-459e-8fcc-c5c9c331914b'; // v1.7: the optional OLED
     const VBT_HEALTH_CHAR_UUID  = '76627406-1fb5-459e-8fcc-c5c9c331914b'; // v1.8.1: what each part is doing
+    const VBT_LOG_CHAR_UUID     = '76627407-1fb5-459e-8fcc-c5c9c331914b'; // v1.8.2: the serial log over BLE
 
     const RANGE_LABELS = {
       0: ['OK', 'ok'],
@@ -791,6 +815,7 @@
     let sampleChar = null;
     let ctrlChar = null;
     let eventChar = null;   // v1.6: find status (type 2); subscribed only during a find
+    let logChar = null;     // v1.8.2: the diagnostic log; the device sends nothing until we subscribe
     let wakeLock = null;
     let isBleConnected = false;
 
@@ -854,7 +879,7 @@
       $('btnFind').disabled = !connected;
       $('btnSleep').disabled = !connected;
       $('btnRec').disabled = !connected;
-      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); }
+      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); }
       $('btnEditSend').disabled = !connected;
       $('vStatus').textContent = connected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'BLE: прекъснат';
       if (!connected) {
@@ -903,6 +928,9 @@
           onHealth(await hc.readValue());
           await hc.startNotifications().catch(() => {});
         } catch (_) { health.old = true; renderHealth(); }
+        // v1.8.2: the log, left unsubscribed: it only flows when the user asks for it
+        try { logChar = await service.getCharacteristic(VBT_LOG_CHAR_UUID); } catch (_) { logChar = null; }
+        setLogUi(false);
 
         lastSeq16 = null;
         unwrappedSeq = 0;
@@ -3082,6 +3110,67 @@
           URL.revokeObjectURL(url);
         }
       }
+    });
+
+    // ---- v1.8.2: the diagnostic log over BLE ----------------------------------
+    const LOG_MAX_LINES = 600;   // ponytail: a plain cap; the device is the archive, not this box
+    let logOn = false;
+    let logLines = [];
+    let logPartial = '';
+    const logDecoder = new TextDecoder();
+
+    function setLogUi(on) {
+      logOn = on;
+      $('pLog').textContent = !logChar ? 'Няма' : (on ? 'Включен' : 'Изключен');
+      $('pLog').className = 'pill' + (on ? ' ok' : '');
+      $('btnLogOn').textContent = on ? 'Спри лога' : 'Включи лога';
+      $('btnLogOn').disabled = !logChar;
+    }
+
+    function logRender() {
+      const box = $('logBox');
+      box.textContent = logLines.join('\n') + (logPartial ? '\n' + logPartial : '');
+      if ($('logFollow').checked) box.scrollTop = box.scrollHeight;
+    }
+
+    function onLogData(e) {
+      logPartial += logDecoder.decode(e.target.value, { stream: true });
+      const parts = logPartial.split('\n');
+      logPartial = parts.pop();
+      for (const line of parts) logLines.push(line.replace(/\r$/, ''));
+      if (logLines.length > LOG_MAX_LINES) logLines.splice(0, logLines.length - LOG_MAX_LINES);
+      logRender();
+    }
+
+    $('btnLogOn').addEventListener('click', async () => {
+      if (!logChar) return;
+      try {
+        if (logOn) {
+          await logChar.stopNotifications();
+          logChar.removeEventListener('characteristicvaluechanged', onLogData);
+          setLogUi(false);
+        } else {
+          logLines = []; logPartial = '';
+          $('logBox').textContent = 'Чака устройството…';
+          logChar.addEventListener('characteristicvaluechanged', onLogData);
+          await logChar.startNotifications();
+          setLogUi(true);
+        }
+      } catch (err) {
+        $('logBox').textContent = 'Логът не тръгна: ' + err;
+        setLogUi(false);
+      }
+    });
+
+    $('btnLogClear').addEventListener('click', () => { logLines = []; logPartial = ''; logRender(); });
+    $('btnLogCopy').addEventListener('click', () => navigator.clipboard.writeText($('logBox').textContent));
+    $('btnLogSave').addEventListener('click', () => {
+      const url = URL.createObjectURL(new Blob([$('logBox').textContent], { type: 'text/plain' }));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'fortivs-vbt-log-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.txt';
+      a.click();
+      URL.revokeObjectURL(url);
     });
 
     updateCalLabel();
