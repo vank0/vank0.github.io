@@ -170,8 +170,17 @@
     .tempo-inputs input { width: 46px; padding: 4px 5px; font-size: 0.82rem; }
     .divider { border-top: 1px solid var(--border); padding-top: 10px; }
     /* v1.8.1: the parts' health — the whole wiring, every pin; the problem lights up where it is */
-    .health-view { height: 440px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: #0d1214; }
-    @media (max-width: 600px) { .health-view { height: 380px; } }
+    .health-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .health-boards.single { grid-template-columns: 1fr; }
+    @media (max-width: 780px) { .health-boards { grid-template-columns: 1fr; } }
+    .health-pane { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--card-2); min-width: 0; }
+    .health-pane[hidden] { display: none; }
+    .health-pane-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 0 2px; }
+    .health-pane-head strong { font-size: 0.84rem; }
+    .health-pane-meta { font-size: 0.74rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .health-pane-meta b { color: var(--green); font-weight: 700; }
+    .health-view { height: 420px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #0d1214; }
+    @media (max-width: 600px) { .health-view { height: 360px; } }
     .health-view:empty::after { content: 'Зареждам схемата…'; display: grid; place-items: center; height: 100%; color: var(--muted); font-size: .9rem; }
     .health-parts { display: flex; flex-wrap: wrap; gap: 6px; }
     .health-parts button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font: inherit; font-size: .82rem; cursor: pointer; }
@@ -262,11 +271,31 @@
       <div class="row-between">
         <div>
           <h2>Състояние на сензора</h2>
-          <div class="sub">Свързването на мини бредборда, дупка по дупка (hardware.md, раздел 10): като платка, ясна или техническа схема. Посочи дупка или крак, за да видиш връзката; цъкни част за подробности (фърмуер v1.8.1+).</div>
+          <div class="sub">Свързването дупка по дупка — мини бредборд (hardware.md, раздел 10) редом с компактната перфорирана платка за запояване (раздел 11). Поддържа 2D, 3D, ясна и техническа схема; цъкни част за подробности (фърмуер v1.8.1+).</div>
         </div>
-        <span id="pHealth" class="pill">Несвързан</span>
+        <div class="controls">
+          <button type="button" class="btn btn-sm health-mode-btn" data-mode="both">И двете редом</button>
+          <button type="button" class="btn btn-sm health-mode-btn" data-mode="bb">Бредборд SYB-170</button>
+          <button type="button" class="btn btn-sm health-mode-btn" data-mode="perf">Перфорирана 40×30</button>
+          <span id="pHealth" class="pill" style="margin-top:0">Несвързан</span>
+        </div>
       </div>
-      <div class="health-view" id="healthView" role="group" aria-label="Схема на свързване: мини бредборд SYB-170 с XIAO, лазер, дисплей, оптрон и зумер"></div>
+      <div class="health-boards" id="healthBoards">
+        <div class="health-pane" id="paneBB">
+          <div class="health-pane-head">
+            <strong>Мини бредборд SYB-170 (17×10)</strong>
+            <span class="health-pane-meta">45×42×18.5 mm &middot; 18.9 cm&sup2; &middot; 35.0 cm&sup3; &middot; без запояване</span>
+          </div>
+          <div class="health-view" id="healthView" role="group" aria-label="Схема на свързване: мини бредборд SYB-170 с XIAO, лазер, дисплей, оптрон и зумер"></div>
+        </div>
+        <div class="health-pane" id="panePerf">
+          <div class="health-pane-head">
+            <strong>Перфорирана платка 15×10 (запояване)</strong>
+            <span class="health-pane-meta">40×30×12.5 mm &middot; 13.1 cm&sup2; &middot; <b>16.4 cm&sup3; (2.1× по-малък обем)</b></span>
+          </div>
+          <div class="health-view" id="healthViewPerf" role="group" aria-label="Схема на свързване: компактна перфорирана платка 15×10 (40×30 mm) с XIAO, лазер, OLED на женска рейка, оптрон и зумер"></div>
+        </div>
+      </div>
       <div class="health-parts" id="healthParts" role="group" aria-label="Части"></div>
       <div class="health-detail" id="healthDetail" aria-live="polite"></div>
     </div>
@@ -2206,27 +2235,41 @@
     const BADGE = { ok: 'наред', missing: 'няма', fault: 'не отговаря', bus: 'недостъпен', unknown: '?' };
     const PART_TITLE = { imu: 'Чип за движение (IMU)', laser: 'Лазер VL53L1X', display: 'Дисплей OLED', buzzer: 'Зумер' };
 
-    // ---- the wiring, drawn by Nexus (vank0.github.io/nexus): nexus-wiring.json is hardware.md section 10, hole by hole ----
+    // ---- the wiring, drawn by Nexus (vank0.github.io/nexus): breadboard (section 10) + compact perfboard (section 11) ----
     // part → the Nexus labels it lights up; the buzzer is driven through the 4N33 and its 220 Ohm resistor
     const NX_PARTS = { imu: ['XIAO1'], laser: ['TOF1'], display: ['OLED1'], buzzer: ['BZ1', 'U1', 'R1'] };
     const PART_OF = Object.fromEntries(Object.entries(NX_PARTS).flatMap(([k, ls]) => ls.map((l) => [l, k])));
-    const nexus = { api: null };
+    const nexus = { apis: [] };
     function pickPart(k) { health.sel = k; renderHealth(); }
+    function setBoardMode(mode) {
+      const m = (mode === 'bb' || mode === 'perf' || mode === 'both') ? mode : 'both';
+      localStorage.setItem('vbt.nexusBoard', m);
+      $('paneBB').hidden = (m === 'perf');
+      $('panePerf').hidden = (m === 'bb');
+      $('healthBoards').classList.toggle('single', m !== 'both');
+      document.querySelectorAll('.health-mode-btn').forEach((b) => b.classList.toggle('btn-active', b.dataset.mode === m));
+    }
+    document.querySelectorAll('.health-mode-btn').forEach((b) => b.addEventListener('click', () => setBoardMode(b.dataset.mode)));
+    setBoardMode(localStorage.getItem('vbt.nexusBoard') || 'both');
     (function loadNexus(src = '/nexus/embed.js') { // same site first (vank0.github.io), else the live copy
       const s = document.createElement('script');
       s.src = src;
       s.onload = () => {
-        nexus.api = window.NexusEmbed.mount($('healthView'), {
-          src: 'nexus-wiring.json', title: 'Fortivs-VBT-1', view: localStorage.getItem('vbt.nexusView') || 'board',
-          onPart: (label) => { if (PART_OF[label]) pickPart(PART_OF[label]); },
-          onView: (v) => localStorage.setItem('vbt.nexusView', v),
-        });
+        const initView = localStorage.getItem('vbt.nexusView') || 'board';
+        const onPart = (label) => { if (PART_OF[label]) pickPart(PART_OF[label]); };
+        const onView = (v) => localStorage.setItem('vbt.nexusView', v);
+        nexus.apis = [
+          window.NexusEmbed.mount($('healthView'), { src: 'nexus-wiring.json', title: 'Fortivs-VBT-1 · SYB-170', view: initView, onPart, onView }),
+          window.NexusEmbed.mount($('healthViewPerf'), { src: 'nexus-wiring-perf.json', title: 'Fortivs-VBT-1 · Перфорирана 15×10', view: initView, onPart, onView }),
+        ];
         renderHealth();
       };
       s.onerror = () => {
         s.remove();
         if (!src.startsWith('https:')) return loadNexus('https://vank0.github.io/nexus/embed.js');
-        $('healthView').textContent = 'Схемата не се зареди (няма интернет?). Състоянието на частите е описано отдолу.';
+        const msg = 'Схемата не се зареди (няма интернет?). Състоянието на частите е описано отдолу.';
+        $('healthView').textContent = msg;
+        $('healthViewPerf').textContent = msg;
       };
       document.head.append(s);
     })();
@@ -2292,10 +2335,11 @@
       }
       const blocked = health.bus === 'scl' || health.bus === 'sda';
       // the drawing: each part in its state's colour, the blocked I2C line runs red
-      if (nexus.api) {
+      if (nexus.apis.length) {
         const ps = {};
         for (const k of parts) if (health[k] !== 'unknown') for (const l of NX_PARTS[k]) ps[l] = { state: health[k], badge: (k === 'imu' ? 'IMU ' : '') + BADGE[health[k]] };
-        nexus.api.setDiag({ parts: ps, nets: blocked ? { [health.bus.toUpperCase()]: 'broken' } : {}, sel: NX_PARTS[sel][0] });
+        const diag = { parts: ps, nets: blocked ? { [health.bus.toUpperCase()]: 'broken' } : {}, sel: NX_PARTS[sel][0] };
+        for (const api of nexus.apis) api.setDiag(diag);
       }
       const pill = $('pHealth');
       if (health.laser === 'unknown') [pill.textContent, pill.className] = [health.old ? 'Стар фърмуер' : 'Несвързан', health.old ? 'pill warn' : 'pill'];
