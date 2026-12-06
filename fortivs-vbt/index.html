@@ -116,6 +116,23 @@
     #lidarCanvas:active { cursor: grabbing; }
     #tunnelCanvas { height: 280px; touch-action: none; }
     #chart { height: 155px; }
+    #micCanvas { height: 112px; }
+    .mic-meter-bar {
+      flex: 1;
+      min-width: 90px;
+      max-width: 190px;
+      height: 10px;
+      border-radius: 999px;
+      background: #0d1422;
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .mic-meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--green) 0%, var(--accent) 58%, var(--amber) 82%, var(--red) 100%);
+      transition: width 45ms linear;
+    }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     /* v1.6 find: hot/cold from the signal the device hears from this phone */
     .find-panel { --find-color: var(--muted); flex-basis: 100%; display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-2); }
@@ -298,6 +315,55 @@
       </div>
       <div class="health-parts" id="healthParts" role="group" aria-label="Части"></div>
       <div class="health-detail" id="healthDetail" aria-live="polite"></div>
+    </div>
+
+    <!-- v1.9: live XIAO PDM microphone over BLE -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="row-between">
+        <div>
+          <h2>Микрофон на XIAO (на живо)</h2>
+          <div class="sub">Вграденият PDM MEMS микрофон на XIAO nRF52840 Sense през Bluetooth (IMA-ADPCM 4-bit, фърмуер v1.9+). Микрофонът е напълно изключен, докато не натиснеш „Слушай“.</div>
+        </div>
+        <span id="pMic" class="pill" style="margin-top:0">Несвързан</span>
+      </div>
+      <canvas id="micCanvas" width="880" height="112"></canvas>
+      <div class="row-between">
+        <div class="controls" style="flex: 1; min-width: 240px;">
+          <button id="btnMicToggle" class="btn btn-primary btn-sm" disabled>Слушай микрофона</button>
+          <button id="btnMicRec" class="btn btn-sm" disabled>Запиши .WAV</button>
+          <div class="mic-meter-bar" title="Ниво на звука (dBFS)">
+            <div id="micMeterFill" class="mic-meter-fill"></div>
+          </div>
+          <span id="micDb" class="mono">&mdash; dB</span>
+        </div>
+        <div class="controls">
+          <label class="check-lbl">
+            Сила:
+            <input id="slMicVol" type="range" min="0" max="300" value="140" style="width: 84px;" />
+            <span id="micVolLbl" class="mono">140%</span>
+          </label>
+          <label class="check-lbl" title="Хардуерно усилване на PDM модула в XIAO">
+            PDM:
+            <select id="selMicGain" disabled>
+              <option value="40">0 dB</option>
+              <option value="52">+6 dB</option>
+              <option value="64" selected>+12 dB</option>
+              <option value="74">+17 dB</option>
+              <option value="80">+20 dB</option>
+            </select>
+          </label>
+          <label class="check-lbl" title="Честота на дискретизация: 16 kHz = ясен глас, 8 kHz = икономичен BLE">
+            <select id="selMicRate" disabled>
+              <option value="1" selected>16 kHz (HD)</option>
+              <option value="0">8 kHz (BLE)</option>
+            </select>
+          </label>
+        </div>
+      </div>
+      <div class="row-between divider">
+        <div id="micStats" class="mono">Свържи Fortivs-VBT и натисни „Слушай микрофона“.</div>
+        <div id="micRecInfo" class="mono"></div>
+      </div>
     </div>
 
     <!-- v1.8.2: the device's serial log over BLE -->
@@ -643,6 +709,7 @@
     const VBT_DISPLAY_CHAR_UUID = '76627405-1fb5-459e-8fcc-c5c9c331914b'; // v1.7: the optional OLED
     const VBT_HEALTH_CHAR_UUID  = '76627406-1fb5-459e-8fcc-c5c9c331914b'; // v1.8.1: what each part is doing
     const VBT_LOG_CHAR_UUID     = '76627407-1fb5-459e-8fcc-c5c9c331914b'; // v1.8.2: the serial log over BLE
+    const VBT_AUDIO_CHAR_UUID   = '76627408-1fb5-459e-8fcc-c5c9c331914b'; // v1.9: live PDM mic (IMA-ADPCM)
 
     const RANGE_LABELS = {
       0: ['OK', 'ok'],
@@ -818,6 +885,7 @@
     let ctrlChar = null;
     let eventChar = null;   // v1.6: find status (type 2); subscribed only during a find
     let logChar = null;     // v1.8.2: the diagnostic log; the device sends nothing until we subscribe
+    let audioChar = null;   // v1.9: live PDM microphone; powered off until subscribed
     let wakeLock = null;
     let isBleConnected = false;
 
@@ -881,7 +949,7 @@
       $('btnFind').disabled = !connected;
       $('btnSleep').disabled = !connected;
       $('btnRec').disabled = !connected;
-      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); }
+      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); stopMic(true); audioChar = null; setMicUi(false); }
       $('btnEditSend').disabled = !connected;
       $('vStatus').textContent = connected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'BLE: прекъснат';
       if (!connected) {
@@ -933,6 +1001,9 @@
         // v1.8.2: the log, left unsubscribed: it only flows when the user asks for it
         try { logChar = await service.getCharacteristic(VBT_LOG_CHAR_UUID); } catch (_) { logChar = null; }
         setLogUi(false);
+        // v1.9: live PDM microphone, left unsubscribed until the user clicks Listen
+        try { audioChar = await service.getCharacteristic(VBT_AUDIO_CHAR_UUID); } catch (_) { audioChar = null; }
+        setMicUi(false);
 
         lastSeq16 = null;
         unwrappedSeq = 0;
@@ -3129,10 +3200,484 @@
       URL.revokeObjectURL(url);
     });
 
+    // ---- v1.9: live XIAO PDM microphone over BLE (IMA-ADPCM -> Web Audio) -----
+    const ADPCM_INDEX = [-1,-1,-1,-1,2,4,6,8,-1,-1,-1,-1,2,4,6,8];
+    const ADPCM_STEP  = [
+      7,8,9,10,11,12,13,14,16,17,19,21,23,25,28,31,34,37,41,45,
+      50,55,60,66,73,80,88,97,107,118,130,143,157,173,190,209,230,253,279,307,
+      337,371,408,449,494,544,598,658,724,796,876,963,1060,1166,1282,1411,1552,1707,1878,2066,
+      2272,2499,2749,3024,3327,3660,4026,4428,4871,5358,5894,6484,7132,7845,8630,9493,10442,11487,12635,13899,
+      15289,16818,18500,20350,22385,24623,27086,29794,32767
+    ];
+
+    function decodeAdpcmPacket(dv) {
+      if (dv.byteLength < 7) return null;
+      const seq = dv.getUint16(0, true);
+      let pred  = dv.getInt16(2, true);
+      let idx   = dv.getUint8(4);
+      if (idx > 88) idx = 88;
+      const flags = dv.getUint8(5);
+      const sr    = (flags & 1) ? 16000 : 8000;
+      const nBytes = dv.byteLength - 6;
+      const pcm = new Float32Array(nBytes * 2);
+      let o = 0;
+      for (let i = 0; i < nBytes; i++) {
+        const b = dv.getUint8(6 + i);
+        for (let k = 0; k < 2; k++) {
+          const nib = k === 0 ? (b & 0x0F) : ((b >> 4) & 0x0F);
+          const step = ADPCM_STEP[idx];
+          let delta = step >> 3;
+          if (nib & 4) delta += step;
+          if (nib & 2) delta += (step >> 1);
+          if (nib & 1) delta += (step >> 2);
+          pred = (nib & 8) ? (pred - delta) : (pred + delta);
+          if (pred >  32767) pred =  32767;
+          if (pred < -32768) pred = -32768;
+          idx += ADPCM_INDEX[nib];
+          if (idx < 0) idx = 0;
+          if (idx > 88) idx = 88;
+          pcm[o++] = pred / 32768;
+        }
+      }
+      return { seq, sr, pcm };
+    }
+
+    const MIC_WORKLET_SRC = `
+      class VbtMicProcessor extends AudioWorkletProcessor {
+        constructor() {
+          super();
+          this.CAP = 16384;
+          this.MASK = this.CAP - 1;
+          this.ring = new Float32Array(this.CAP);
+          this.r = 0;
+          this.w = 0;
+          this.frac = 0;
+          this.inSr = 16000;
+          this.primed = false;
+          this.lastOut = 0;
+          this.statTick = 0;
+          this.port.onmessage = (e) => {
+            const msg = e.data;
+            if (msg.type === 'reset') {
+              this.r = this.w = 0;
+              this.frac = 0;
+              this.primed = false;
+              this.lastOut = 0;
+              return;
+            }
+            if (msg.type === 'pcm') {
+              if (msg.sr !== this.inSr) {
+                this.inSr = msg.sr;
+                this.r = this.w = 0;
+                this.frac = 0;
+                this.primed = false;
+              }
+              const s = msg.samples;
+              for (let i = 0; i < s.length; i++) {
+                this.ring[this.w & this.MASK] = s[i];
+                this.w++;
+              }
+              const maxKeep = Math.round(this.inSr * 0.28);
+              const target  = Math.round(this.inSr * 0.065);
+              if (this.w - this.r > maxKeep) {
+                this.r = this.w - target;
+                this.frac = 0;
+              }
+            }
+          };
+        }
+        process(_inputs, outputs) {
+          const out = outputs[0][0];
+          const target = Math.round(this.inSr * 0.065);
+          const high   = Math.round(this.inSr * 0.14);
+          const low    = Math.round(this.inSr * 0.025);
+          let avail = this.w - this.r;
+          if (!this.primed) {
+            if (avail >= target) {
+              this.primed = true;
+            } else {
+              for (let i = 0; i < out.length; i++) {
+                this.lastOut *= 0.9;
+                out[i] = this.lastOut;
+              }
+              return true;
+            }
+          }
+          // Subtle +/-0.5% drift correction keeps latency ~65 ms with zero audible pitch shift
+          let rateAdj = 1.0;
+          if (avail > high) rateAdj = 1.005;
+          else if (avail < low) rateAdj = 0.995;
+          const step = (this.inSr / sampleRate) * rateAdj;
+
+          for (let i = 0; i < out.length; i++) {
+            avail = this.w - this.r;
+            if (avail < 2) {
+              this.primed = false;
+              this.lastOut *= 0.9;
+              out[i] = this.lastOut;
+              continue;
+            }
+            const s0 = this.ring[this.r & this.MASK];
+            const s1 = this.ring[(this.r + 1) & this.MASK];
+            const v  = s0 + (s1 - s0) * this.frac;
+            out[i] = v;
+            this.lastOut = v;
+            this.frac += step;
+            const adv = this.frac | 0;
+            if (adv > 0) {
+              this.r += adv;
+              this.frac -= adv;
+            }
+          }
+          if (++this.statTick >= 80) {
+            this.statTick = 0;
+            this.port.postMessage({ bufMs: Math.round(((this.w - this.r) / this.inSr) * 1000) });
+          }
+          return true;
+        }
+      }
+      registerProcessor('vbt-mic-proc', VbtMicProcessor);
+    `;
+
+    const mic = {
+      on: false,
+      ctx: null,
+      worklet: null,
+      gainNode: null,
+      compNode: null,
+      useWorklet: false,
+      nextPlayTime: 0,
+      bufMs: 0,
+      sr: 16000,
+      lastSeq: null,
+      dropped: 0,
+      pkts: 0,
+      bytesWin: [],
+      pktsWin: [],
+      dbSmooth: -96,
+      wave: new Float32Array(1600),
+      wavePos: 0,
+      recOn: false,
+      recSr: 16000,
+      recChunks: [],
+      recSamples: 0
+    };
+
+    async function ensureMicAudioGraph() {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) throw new Error('Браузърът не поддържа Web Audio API');
+      if (!mic.ctx) {
+        mic.ctx = new AC();
+        mic.compNode = mic.ctx.createDynamicsCompressor();
+        mic.compNode.threshold.value = -8;
+        mic.compNode.knee.value = 14;
+        mic.compNode.ratio.value = 6;
+        mic.compNode.attack.value = 0.003;
+        mic.compNode.release.value = 0.15;
+        mic.gainNode = mic.ctx.createGain();
+        mic.gainNode.gain.value = Number($('slMicVol').value) / 100;
+        mic.compNode.connect(mic.gainNode);
+        mic.gainNode.connect(mic.ctx.destination);
+
+        if (mic.ctx.audioWorklet && typeof Blob !== 'undefined') {
+          try {
+            const url = URL.createObjectURL(new Blob([MIC_WORKLET_SRC], { type: 'application/javascript' }));
+            await mic.ctx.audioWorklet.addModule(url);
+            URL.revokeObjectURL(url);
+            mic.worklet = new AudioWorkletNode(mic.ctx, 'vbt-mic-proc', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+            mic.worklet.port.onmessage = (e) => { if (e.data && typeof e.data.bufMs === 'number') mic.bufMs = e.data.bufMs; };
+            mic.worklet.connect(mic.compNode);
+            mic.useWorklet = true;
+          } catch (_) {
+            mic.useWorklet = false;
+          }
+        }
+      }
+      if (mic.ctx.state === 'suspended') await mic.ctx.resume();
+      if (mic.worklet) mic.worklet.port.postMessage({ type: 'reset' });
+      mic.nextPlayTime = 0;
+    }
+
+    function setMicUi(on) {
+      mic.on = on;
+      const avail = !!audioChar;
+      const p = $('pMic');
+      if (!isBleConnected && !avail) {
+        p.textContent = 'Несвързан';
+        p.className = 'pill';
+      } else if (!avail) {
+        p.textContent = 'Няма (v1.9+)';
+        p.className = 'pill warn';
+        $('micStats').textContent = 'Сензорът няма характеристика 76627408 (нужен е фърмуер v1.9+; на macOS Chrome при нужда забрави устройството в Bluetooth и свържи отново).';
+      } else if (on) {
+        p.textContent = 'На живо · ' + (mic.sr / 1000) + ' kHz';
+        p.className = 'pill ok';
+      } else {
+        p.textContent = 'Готов (изкл.)';
+        p.className = 'pill';
+        $('micStats').textContent = 'Микрофонът е изключен (0 mA). Натисни „Слушай микрофона“, за да чуеш на живо.';
+      }
+      $('btnMicToggle').disabled = !avail;
+      $('btnMicToggle').textContent = on ? 'Спри слушането' : 'Слушай микрофона';
+      $('btnMicToggle').className = on ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+      $('btnMicRec').disabled = !on;
+      $('selMicGain').disabled = !avail;
+      $('selMicRate').disabled = !avail;
+      if (!on) {
+        $('micMeterFill').style.width = '0%';
+        $('micDb').textContent = '— dB';
+      }
+    }
+
+    function sendMicConfig() {
+      if (!ctrlChar || !audioChar) return;
+      const rate = Number($('selMicRate').value);
+      const gain = Number($('selMicGain').value);
+      sendCtrl([0x07, rate, gain]).catch(() => {});
+    }
+
+    function onMicData(e) {
+      const dv = e.target.value;
+      const blk = decodeAdpcmPacket(dv);
+      if (!blk) return;
+
+      const now = performance.now();
+      mic.sr = blk.sr;
+      mic.pkts++;
+      mic.pktsWin.push(now);
+      mic.bytesWin.push([now, dv.byteLength]);
+      while (mic.pktsWin.length && now - mic.pktsWin[0] > 1000) mic.pktsWin.shift();
+      while (mic.bytesWin.length && now - mic.bytesWin[0][0] > 1000) mic.bytesWin.shift();
+
+      if (mic.lastSeq !== null) {
+        const delta = (blk.seq - mic.lastSeq) & 0xFFFF;
+        if (delta > 1 && delta < 32768) mic.dropped += (delta - 1);
+      }
+      mic.lastSeq = blk.seq;
+
+      // RMS & waveform update
+      const pcm = blk.pcm;
+      let sumSq = 0;
+      for (let i = 0; i < pcm.length; i++) {
+        const s = pcm[i];
+        sumSq += s * s;
+        mic.wave[mic.wavePos] = s;
+        mic.wavePos = (mic.wavePos + 1) % mic.wave.length;
+      }
+      const rms = Math.sqrt(sumSq / pcm.length);
+      const db = rms > 1e-5 ? 20 * Math.log10(rms) : -96;
+      mic.dbSmooth = mic.dbSmooth * 0.65 + db * 0.35;
+      const pct = Math.max(0, Math.min(100, ((mic.dbSmooth + 60) / 60) * 100));
+      $('micMeterFill').style.width = pct.toFixed(1) + '%';
+      $('micDb').textContent = (mic.dbSmooth > -90 ? mic.dbSmooth.toFixed(1) : '−∞') + ' dB';
+
+      // Optional WAV recording
+      if (mic.recOn) {
+        if (mic.recChunks.length === 0) mic.recSr = blk.sr;
+        mic.recChunks.push(new Float32Array(pcm));
+        mic.recSamples += pcm.length;
+        $('micRecInfo').textContent = 'Запис: ' + (mic.recSamples / mic.recSr).toFixed(1) + ' s';
+      }
+
+      // Feed Web Audio playback
+      if (mic.useWorklet && mic.worklet) {
+        mic.worklet.port.postMessage({ type: 'pcm', sr: blk.sr, samples: pcm }, [pcm.buffer]);
+      } else if (mic.ctx && mic.compNode) {
+        // Fallback for browsers without AudioWorklet (e.g. older WebViews)
+        const buf = mic.ctx.createBuffer(1, pcm.length, blk.sr);
+        buf.copyToChannel(pcm, 0);
+        const src = mic.ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(mic.compNode);
+        const tNow = mic.ctx.currentTime;
+        if (mic.nextPlayTime < tNow + 0.015 || mic.nextPlayTime > tNow + 0.35) {
+          mic.nextPlayTime = tNow + 0.065;
+        }
+        src.start(mic.nextPlayTime);
+        mic.nextPlayTime += buf.duration;
+        mic.bufMs = Math.round(Math.max(0, (mic.nextPlayTime - tNow) * 1000));
+      }
+
+      if (mic.pkts % 10 === 0) {
+        const bps = mic.bytesWin.reduce((a, b) => a + b[1], 0);
+        $('pMic').textContent = 'На живо · ' + (mic.sr / 1000) + ' kHz';
+        $('micStats').textContent =
+          `Буфер: ${mic.bufMs} ms · ${mic.pktsWin.length} pkt/s · ${(bps / 1024).toFixed(1)} KB/s · Пропуснати: ${mic.dropped}`;
+      }
+    }
+
+    function finishMicRecording(download) {
+      if (!mic.recOn) return;
+      mic.recOn = false;
+      $('btnMicRec').textContent = 'Запиши .WAV';
+      $('btnMicRec').className = 'btn btn-sm';
+      if (download && mic.recSamples > 0) {
+        const sr = mic.recSr;
+        const n = mic.recSamples;
+        const ab = new ArrayBuffer(44 + n * 2);
+        const dv = new DataView(ab);
+        const str = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+        str(0, 'RIFF'); dv.setUint32(4, 36 + n * 2, true); str(8, 'WAVE');
+        str(12, 'fmt '); dv.setUint32(16, 16, true); dv.setUint16(20, 1, true);
+        dv.setUint16(22, 1, true); dv.setUint32(24, sr, true); dv.setUint32(28, sr * 2, true);
+        dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+        str(36, 'data'); dv.setUint32(40, n * 2, true);
+        let off = 44;
+        for (const ch of mic.recChunks) {
+          for (let i = 0; i < ch.length; i++) {
+            const v = Math.max(-1, Math.min(1, ch[i]));
+            dv.setInt16(off, v < 0 ? v * 32768 : v * 32767, true);
+            off += 2;
+          }
+        }
+        const url = URL.createObjectURL(new Blob([ab], { type: 'audio/wav' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'fortivs-mic-' + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-') + '.wav';
+        a.click();
+        URL.revokeObjectURL(url);
+        $('micRecInfo').textContent = `Запазен WAV (${(n / sr).toFixed(1)} s, ${sr / 1000} kHz)`;
+      } else {
+        $('micRecInfo').textContent = '';
+      }
+      mic.recChunks = [];
+      mic.recSamples = 0;
+    }
+
+    async function stopMic(silent) {
+      finishMicRecording(!silent && mic.recOn);
+      if (audioChar) {
+        audioChar.removeEventListener('characteristicvaluechanged', onMicData);
+        if (mic.on && !silent) {
+          try { await audioChar.stopNotifications(); } catch (_) {}
+        }
+      }
+      if (mic.worklet) mic.worklet.port.postMessage({ type: 'reset' });
+      mic.wave.fill(0);
+      mic.dbSmooth = -96;
+      setMicUi(false);
+    }
+
+    $('btnMicToggle').addEventListener('click', async () => {
+      if (!audioChar) return;
+      if (mic.on) {
+        await stopMic(false);
+        return;
+      }
+      try {
+        await ensureMicAudioGraph();
+        sendMicConfig();
+        mic.lastSeq = null;
+        mic.dropped = 0;
+        mic.pkts = 0;
+        mic.pktsWin = [];
+        mic.bytesWin = [];
+        mic.wave.fill(0);
+        audioChar.addEventListener('characteristicvaluechanged', onMicData);
+        await audioChar.startNotifications();
+        setMicUi(true);
+        $('micStats').textContent = 'Стартиране на PDM микрофона…';
+      } catch (err) {
+        $('micStats').textContent = 'Микрофонът не тръгна: ' + (err.message || err);
+        await stopMic(true);
+      }
+    });
+
+    $('btnMicRec').addEventListener('click', () => {
+      if (!mic.on) return;
+      if (!mic.recOn) {
+        mic.recChunks = [];
+        mic.recSamples = 0;
+        mic.recOn = true;
+        $('btnMicRec').textContent = 'Стоп и свали .WAV';
+        $('btnMicRec').className = 'btn btn-danger btn-sm';
+        $('micRecInfo').textContent = 'Запис: 0.0 s';
+      } else {
+        finishMicRecording(true);
+      }
+    });
+
+    $('slMicVol').addEventListener('input', (e) => {
+      const v = Number(e.target.value);
+      $('micVolLbl').textContent = v + '%';
+      if (mic.gainNode && mic.ctx) {
+        mic.gainNode.gain.setTargetAtTime(v / 100, mic.ctx.currentTime, 0.02);
+      }
+    });
+
+    $('selMicGain').addEventListener('change', sendMicConfig);
+    $('selMicRate').addEventListener('change', sendMicConfig);
+
+    function drawMicWave() {
+      const canvas = $('micCanvas');
+      if (canvas) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cssW = canvas.clientWidth || 880;
+        const cssH = canvas.clientHeight || 112;
+        if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+          canvas.width = Math.round(cssW * dpr);
+          canvas.height = Math.round(cssH * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        const W = cssW, H = cssH, mid = H * 0.5;
+        ctx.fillStyle = '#070b12';
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle center line & +/-50% grid
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, mid); ctx.lineTo(W, mid);
+        ctx.moveTo(0, H * 0.25); ctx.lineTo(W, H * 0.25);
+        ctx.moveTo(0, H * 0.75); ctx.lineTo(W, H * 0.75);
+        ctx.stroke();
+
+        if (mic.on) {
+          const N = mic.wave.length;
+          const start = mic.wavePos;
+          const step = N / W;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          for (let x = 0; x < W; x++) {
+            const i0 = Math.floor(x * step);
+            const i1 = Math.max(i0 + 1, Math.floor((x + 1) * step));
+            let lo = 1, hi = -1;
+            for (let i = i0; i < i1 && i < N; i++) {
+              const s = mic.wave[(start + i) % N];
+              if (s < lo) lo = s;
+              if (s > hi) hi = s;
+            }
+            const yTop = mid - Math.max(-1, Math.min(1, hi)) * (H * 0.44);
+            const yBot = mid - Math.max(-1, Math.min(1, lo)) * (H * 0.44);
+            if (x === 0) ctx.moveTo(x, yTop);
+            else ctx.lineTo(x, yTop);
+            if (Math.abs(yBot - yTop) > 1.2) ctx.lineTo(x, yBot);
+          }
+          ctx.stroke();
+
+          ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
+          ctx.fillStyle = '#22c55e';
+          ctx.fillText(`● НА ЖИВО (${mic.sr / 1000} kHz IMA-ADPCM)`, 10, 18);
+        } else {
+          ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.fillStyle = 'rgba(142, 160, 188, 0.65)';
+          ctx.textAlign = 'center';
+          ctx.fillText(audioChar ? 'Натисни „Слушай микрофона“, за да пуснеш звука от XIAO.' : 'Свържи Fortivs-VBT (фърмуер v1.9+), за да слушаш вградения микрофон.', W * 0.5, mid + 4);
+          ctx.textAlign = 'left';
+        }
+        ctx.restore();
+      }
+      requestAnimationFrame(drawMicWave);
+    }
+
     updateCalLabel();
     requestAnimationFrame(draw3dView);
     requestAnimationFrame(drawLidarView);
     requestAnimationFrame(drawTunnel);
+    requestAnimationFrame(drawMicWave);
   </script>
 </body>
 </html>
