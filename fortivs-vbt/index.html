@@ -133,6 +133,52 @@
       background: linear-gradient(90deg, var(--green) 0%, var(--accent) 58%, var(--amber) 82%, var(--red) 100%);
       transition: width 45ms linear;
     }
+    /* v2.0: onboard sensors + on-device voice commands */
+    .sense-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; }
+    .sense-tile {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      transition: border-color 0.2s, background-color 0.2s;
+    }
+    .sense-tile.flash { border-color: var(--green); background: rgba(34, 197, 94, 0.12); }
+    .sense-tile.flash-warn { border-color: var(--amber); background: rgba(245, 158, 11, 0.14); }
+    .sense-val { font-size: 1.24rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.2; }
+    .d6d-pills { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+    .d6d-pills span {
+      padding: 2px 6px;
+      border-radius: 5px;
+      font-size: 0.72rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .d6d-pills span.on { border-color: var(--accent); background: rgba(56, 189, 248, 0.2); color: var(--accent); font-weight: 700; }
+    .kws-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 680px) { .kws-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .kws-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      align-items: center;
+      text-align: center;
+      transition: border-color 0.2s, background-color 0.2s, transform 0.15s;
+    }
+    .kws-card.hit { border-color: var(--green); background: rgba(34, 197, 94, 0.18); transform: scale(1.02); }
+    .kws-card.enrolling { border-color: var(--amber); background: rgba(245, 158, 11, 0.14); }
+    .kws-word { font-size: 1.02rem; font-weight: 800; letter-spacing: 0.04em; }
+    .kws-dots { display: flex; gap: 4px; }
+    .kws-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--border); display: inline-block; }
+    .kws-dots i.on { background: var(--accent); }
+    .kws-conf { font-size: 0.74rem; min-height: 1.1em; color: var(--green); font-weight: 700; font-variant-numeric: tabular-nums; }
     .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     /* v1.6 find: hot/cold from the signal the device hears from this phone */
     .find-panel { --find-color: var(--muted); flex-basis: 100%; display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card-2); }
@@ -363,6 +409,124 @@
       <div class="row-between divider">
         <div id="micStats" class="mono">Свържи Fortivs-VBT и натисни „Слушай микрофона“.</div>
         <div id="micRecInfo" class="mono"></div>
+      </div>
+    </div>
+
+    <!-- v2.0: XIAO Sense extra onboard sensors (2x Temp, 6D, 1x..4x Tap, SigMotion, Pedometer, NFC) -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="row-between">
+        <div>
+          <h2>Вградени сензори на XIAO Sense</h2>
+          <div class="sub">Двата температурни сензора (nRF52840 + LSM6DS3TR-C), 6D ориентация, 1&times;&ndash;4&times; почукване, Significant Motion, хардуерен крачкомер и NFC таг (фърмуер v2.0+).</div>
+        </div>
+        <span id="pSensors" class="pill" style="margin-top:0">Несвързан</span>
+      </div>
+
+      <div class="sense-grid">
+        <div class="sense-tile">
+          <div class="lbl">Темп. nRF52840 (чип)</div>
+          <div class="sense-val"><span id="vMcuTemp">&mdash;</span><span class="unit">&deg;C</span></div>
+          <div class="mono">Вътрешен датчик (0.25 &deg;C)</div>
+        </div>
+        <div class="sense-tile">
+          <div class="lbl">Темп. LSM6DS3TR-C (IMU)</div>
+          <div class="sense-val"><span id="vImuTemp">&mdash;</span><span class="unit">&deg;C</span></div>
+          <div class="mono">BLE 0x181A &middot; BTHome v2</div>
+        </div>
+        <div class="sense-tile" id="tileD6d">
+          <div class="lbl">6D ориентация (D6D_SRC)</div>
+          <div class="sense-val" id="vD6d">&mdash;</div>
+          <div class="d6d-pills" id="d6dPills">
+            <span data-bit="32">+Z</span><span data-bit="16">&minus;Z</span>
+            <span data-bit="8">+Y</span><span data-bit="4">&minus;Y</span>
+            <span data-bit="2">+X</span><span data-bit="1">&minus;X</span>
+          </div>
+        </div>
+        <div class="sense-tile" id="tileTap">
+          <div class="lbl">Почукване (1&times;&ndash;4&times;)</div>
+          <div class="sense-val" id="vTap">&mdash;</div>
+          <div class="mono" id="vTapLog">Почукай 2&times;, 3&times; или 4&times; по платката</div>
+        </div>
+        <div class="sense-tile" id="tileSigMot">
+          <div class="lbl">Significant Motion</div>
+          <div class="sense-val" id="vSigMot">0</div>
+          <div class="mono" id="vSigMotInfo">Хардуерен детектор (5 крачки)</div>
+        </div>
+        <div class="sense-tile" id="tilePedo">
+          <div class="lbl">Хардуерен крачкомер</div>
+          <div class="sense-val"><span id="vSteps">0</span><span class="unit">крачки</span></div>
+          <div class="controls" style="margin-top:4px;">
+            <button id="btnPedoToggle" class="btn btn-primary btn-sm" disabled>Старт</button>
+            <button id="btnPedoReset" class="btn btn-sm" disabled>Нулирай</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row-between divider">
+        <div class="mono" id="vNfcInfo">NFC-A Type 2 Tag &rarr; <a href="https://vank0.github.io/gymos" target="_blank" rel="noopener" style="color:var(--accent)">https://vank0.github.io/gymos</a> &middot; Статус: &mdash;</div>
+        <div class="mono">Падове NFC1 / NFC2 на гърба (нужна е 13.56 MHz антена)</div>
+      </div>
+    </div>
+
+    <!-- v2.0: On-device Voice Commands (MFCC + Banded DTW on nRF52840, saved in InternalFS) -->
+    <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+      <div class="row-between">
+        <div>
+          <h2>Гласови команди на XIAO (Start &middot; Stop &middot; Go &middot; Next &middot; Rest)</h2>
+          <div class="sub">MFCC + Banded DTW директно на nRF52840 (без облак). Обучи всяка дума по 1&ndash;3 пъти с твоя глас (пазят се във Flash паметта на XIAO) и включи разпознаването.</div>
+        </div>
+        <span id="pKws" class="pill" style="margin-top:0">Несвързан</span>
+      </div>
+
+      <div class="row-between">
+        <div class="controls" style="flex: 1; min-width: 220px;">
+          <button id="btnKwsToggle" class="btn btn-primary btn-sm" disabled>Включи разпознаване</button>
+          <div class="mic-meter-bar" title="Ниво на гласа (VAD на XIAO)">
+            <div id="kwsMeterFill" class="mic-meter-fill"></div>
+          </div>
+          <span id="kwsStatusMsg" class="mono">Свържи Fortivs-VBT (v2.0+)</span>
+        </div>
+        <div class="controls">
+          <button id="btnKwsClearAll" class="btn btn-sm" disabled>Изтрий всички шаблони</button>
+        </div>
+      </div>
+
+      <div class="kws-grid" id="kwsGrid">
+        <div class="kws-card" data-wid="0">
+          <div class="kws-word">START</div>
+          <div class="kws-dots"><i></i><i></i><i></i></div>
+          <div class="kws-conf"></div>
+          <div class="controls"><button class="btn btn-sm kws-enroll-btn" data-wid="0" disabled>Обучи</button><button class="btn btn-sm kws-clr-btn" data-wid="0" title="Изтрий шаблоните за Start" disabled>&times;</button></div>
+        </div>
+        <div class="kws-card" data-wid="1">
+          <div class="kws-word">STOP</div>
+          <div class="kws-dots"><i></i><i></i><i></i></div>
+          <div class="kws-conf"></div>
+          <div class="controls"><button class="btn btn-sm kws-enroll-btn" data-wid="1" disabled>Обучи</button><button class="btn btn-sm kws-clr-btn" data-wid="1" title="Изтрий шаблоните за Stop" disabled>&times;</button></div>
+        </div>
+        <div class="kws-card" data-wid="2">
+          <div class="kws-word">GO</div>
+          <div class="kws-dots"><i></i><i></i><i></i></div>
+          <div class="kws-conf"></div>
+          <div class="controls"><button class="btn btn-sm kws-enroll-btn" data-wid="2" disabled>Обучи</button><button class="btn btn-sm kws-clr-btn" data-wid="2" title="Изтрий шаблоните за Go" disabled>&times;</button></div>
+        </div>
+        <div class="kws-card" data-wid="3">
+          <div class="kws-word">NEXT</div>
+          <div class="kws-dots"><i></i><i></i><i></i></div>
+          <div class="kws-conf"></div>
+          <div class="controls"><button class="btn btn-sm kws-enroll-btn" data-wid="3" disabled>Обучи</button><button class="btn btn-sm kws-clr-btn" data-wid="3" title="Изтрий шаблоните за Next" disabled>&times;</button></div>
+        </div>
+        <div class="kws-card" data-wid="4">
+          <div class="kws-word">REST</div>
+          <div class="kws-dots"><i></i><i></i><i></i></div>
+          <div class="kws-conf"></div>
+          <div class="controls"><button class="btn btn-sm kws-enroll-btn" data-wid="4" disabled>Обучи</button><button class="btn btn-sm kws-clr-btn" data-wid="4" title="Изтрий шаблоните за Rest" disabled>&times;</button></div>
+        </div>
+      </div>
+
+      <div class="row-between divider">
+        <div id="kwsHistory" class="mono">История на разпознати команди: &mdash;</div>
+        <div id="kwsTplTotal" class="mono">Шаблони във Flash: 0 / 15</div>
       </div>
     </div>
 
@@ -710,6 +874,7 @@
     const VBT_HEALTH_CHAR_UUID  = '76627406-1fb5-459e-8fcc-c5c9c331914b'; // v1.8.1: what each part is doing
     const VBT_LOG_CHAR_UUID     = '76627407-1fb5-459e-8fcc-c5c9c331914b'; // v1.8.2: the serial log over BLE
     const VBT_AUDIO_CHAR_UUID   = '76627408-1fb5-459e-8fcc-c5c9c331914b'; // v1.9: live PDM mic (IMA-ADPCM)
+    const VBT_SENSORS_CHAR_UUID = '76627409-1fb5-459e-8fcc-c5c9c331914b'; // v2.0: 2x temp, 6D, taps, sigMot, pedo, KWS, NFC
 
     const RANGE_LABELS = {
       0: ['OK', 'ok'],
@@ -886,6 +1051,7 @@
     let eventChar = null;   // v1.6: find status (type 2); subscribed only during a find
     let logChar = null;     // v1.8.2: the diagnostic log; the device sends nothing until we subscribe
     let audioChar = null;   // v1.9: live PDM microphone; powered off until subscribed
+    let sensorsChar = null; // v2.0: onboard extras (temps, 6D, taps, sigMotion, pedometer, KWS, NFC)
     let wakeLock = null;
     let isBleConnected = false;
 
@@ -949,7 +1115,7 @@
       $('btnFind').disabled = !connected;
       $('btnSleep').disabled = !connected;
       $('btnRec').disabled = !connected;
-      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); stopMic(true); audioChar = null; setMicUi(false); }
+      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); stopMic(true); audioChar = null; setMicUi(false); sensorsChar = null; resetSensorsUi(false); }
       $('btnEditSend').disabled = !connected;
       $('vStatus').textContent = connected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'BLE: прекъснат';
       if (!connected) {
@@ -1004,6 +1170,14 @@
         // v1.9: live PDM microphone, left unsubscribed until the user clicks Listen
         try { audioChar = await service.getCharacteristic(VBT_AUDIO_CHAR_UUID); } catch (_) { audioChar = null; }
         setMicUi(false);
+        // v2.0: onboard extras (temps, 6D, 1x..4x tap, significant motion, pedometer, KWS, NFC)
+        try {
+          sensorsChar = await service.getCharacteristic(VBT_SENSORS_CHAR_UUID);
+          sensorsChar.addEventListener('characteristicvaluechanged', (e) => onSensorsPacket(e.target.value));
+          resetSensorsUi(true);
+          onSensorsPacket(await sensorsChar.readValue());
+          await sensorsChar.startNotifications().catch(() => {});
+        } catch (_) { sensorsChar = null; resetSensorsUi(false, true); }
 
         lastSeq16 = null;
         unwrappedSeq = 0;
@@ -3672,6 +3846,267 @@
       }
       requestAnimationFrame(drawMicWave);
     }
+
+    // ---- v2.0: XIAO Sense extras (2x Temp, 6D, 1x..4x Tap, SigMot, Pedo, Voice KWS, NFC) ----
+    const KWS_WORDS = ['START', 'STOP', 'GO', 'NEXT', 'REST'];
+    const D6D_LABELS = {
+      32: '+Z · Лазер нагоре',
+      16: '−Z · Лазер надолу',
+       8: '+Y · Дясно нагоре',
+       4: '−Y · Ляво нагоре',
+       2: '+X · USB нагоре',
+       1: '−X · USB надолу'
+    };
+    const TAP_LABELS = { 1: '1× Единично', 2: '2× Двойно', 3: '3× Тройно', 4: '4× Четворно' };
+
+    const sense = {
+      pedoOn: false,
+      kwsOn: false,
+      enrolling: false,
+      lastTapSeq: null,
+      lastSigSeq: null,
+      lastVoiceSeq: null,
+      lastEnrollByte: null,
+      tapHistory: [],
+      voiceHistory: [],
+      hitTimers: {}
+    };
+
+    function flashEl(el, cls, ms) {
+      if (!el) return;
+      el.classList.add(cls);
+      clearTimeout(el._flTmr);
+      el._flTmr = setTimeout(() => el.classList.remove(cls), ms);
+    }
+
+    function fmtClockNow() {
+      return new Date().toTimeString().slice(0, 8);
+    }
+
+    function resetSensorsUi(avail, isOldFw) {
+      sense.pedoOn = false;
+      sense.kwsOn = false;
+      sense.enrolling = false;
+      sense.lastTapSeq = null;
+      sense.lastSigSeq = null;
+      sense.lastVoiceSeq = null;
+      sense.lastEnrollByte = null;
+
+      const ps = $('pSensors');
+      const pk = $('pKws');
+      if (avail) {
+        ps.textContent = 'На живо';
+        ps.className = 'pill ok';
+        pk.textContent = 'Готов';
+        pk.className = 'pill';
+      } else if (isOldFw) {
+        ps.textContent = 'Няма (v2.0+)';
+        ps.className = 'pill warn';
+        pk.textContent = 'Няма (v2.0+)';
+        pk.className = 'pill warn';
+        $('kwsStatusMsg').textContent = 'Нужен е фърмуер v2.0+ (на macOS Chrome при нужда забрави устройството в Bluetooth и свържи отново).';
+      } else {
+        ps.textContent = 'Несвързан';
+        ps.className = 'pill';
+        pk.textContent = 'Несвързан';
+        pk.className = 'pill';
+        $('vMcuTemp').textContent = '—';
+        $('vImuTemp').textContent = '—';
+        $('vD6d').textContent = '—';
+        document.querySelectorAll('#d6dPills span').forEach(s => s.classList.remove('on'));
+        $('vTap').textContent = '—';
+        $('vSigMot').textContent = '0';
+        $('vSteps').textContent = '0';
+        $('vNfcInfo').innerHTML = 'NFC-A Type 2 Tag &rarr; <a href="https://vank0.github.io/gymos" target="_blank" rel="noopener" style="color:var(--accent)">https://vank0.github.io/gymos</a> &middot; Статус: &mdash;';
+        $('kwsMeterFill').style.width = '0%';
+        $('kwsStatusMsg').textContent = 'Свържи Fortivs-VBT (v2.0+)';
+      }
+
+      $('btnPedoToggle').disabled = !avail;
+      $('btnPedoToggle').textContent = 'Старт';
+      $('btnPedoToggle').className = 'btn btn-primary btn-sm';
+      $('btnPedoReset').disabled = !avail;
+
+      $('btnKwsToggle').disabled = !avail;
+      $('btnKwsToggle').textContent = 'Включи разпознаване';
+      $('btnKwsToggle').className = 'btn btn-primary btn-sm';
+      $('btnKwsClearAll').disabled = !avail;
+      document.querySelectorAll('.kws-enroll-btn, .kws-clr-btn').forEach(b => { b.disabled = !avail; });
+      document.querySelectorAll('.kws-card').forEach(c => {
+        c.classList.remove('hit', 'enrolling');
+        c.querySelector('.kws-conf').textContent = '';
+      });
+    }
+
+    function onSensorsPacket(dv) {
+      if (!dv || dv.byteLength < 20) return;
+      const mcuT    = dv.getInt16(1, true);
+      const imuT    = dv.getInt16(3, true);
+      const d6d     = dv.getUint8(5);
+      const tapCnt  = dv.getUint8(6);
+      const tapSeq  = dv.getUint8(7);
+      const sigSeq  = dv.getUint8(8);
+      const flags   = dv.getUint8(9);
+      const steps   = dv.getUint16(10, true);
+      const vCmd    = dv.getUint8(12);
+      const vConf   = dv.getUint8(13);
+      const vSeq    = dv.getUint8(14);
+      const enr     = dv.getUint8(15);
+      const tc0     = dv.getUint8(16);
+      const tc1     = dv.getUint8(17);
+      const nfcSeq  = dv.getUint8(18);
+      const vRms    = dv.getUint8(19);
+
+      // 1. Both temperature sensors
+      $('vMcuTemp').textContent = (mcuT === -32768) ? '—' : (mcuT / 100).toFixed(2);
+      $('vImuTemp').textContent = (imuT === -32768) ? '—' : (imuT / 100).toFixed(2);
+
+      // 2. 6D orientation (D6D_SRC)
+      const faceTxt = D6D_LABELS[d6d] || (d6d ? '0x' + d6d.toString(16).toUpperCase() : '—');
+      if ($('vD6d').textContent !== faceTxt) {
+        $('vD6d').textContent = faceTxt;
+        if (d6d) flashEl($('tileD6d'), 'flash', 500);
+      }
+      document.querySelectorAll('#d6dPills span').forEach(s => {
+        s.classList.toggle('on', (d6d & Number(s.dataset.bit)) !== 0);
+      });
+
+      // 3. 1x / 2x / 3x / 4x tap burst
+      if (sense.lastTapSeq === null) {
+        sense.lastTapSeq = tapSeq;
+        if (tapCnt) $('vTap').textContent = TAP_LABELS[tapCnt] || (tapCnt + '×');
+      } else if (tapSeq !== sense.lastTapSeq) {
+        sense.lastTapSeq = tapSeq;
+        const lbl = TAP_LABELS[tapCnt] || (tapCnt + '×');
+        $('vTap').textContent = lbl;
+        sense.tapHistory.unshift(`${tapCnt}× (${fmtClockNow()})`);
+        if (sense.tapHistory.length > 5) sense.tapHistory.pop();
+        $('vTapLog').textContent = 'Последни: ' + sense.tapHistory.join(', ');
+        flashEl($('tileTap'), tapCnt >= 2 ? 'flash' : 'flash-warn', 1400);
+      }
+
+      // 4. Significant Motion
+      $('vSigMot').textContent = String(sigSeq);
+      if (sense.lastSigSeq === null) {
+        sense.lastSigSeq = sigSeq;
+      } else if (sigSeq !== sense.lastSigSeq) {
+        sense.lastSigSeq = sigSeq;
+        $('vSigMotInfo').textContent = 'Засечено в ' + fmtClockNow() + '!';
+        flashEl($('tileSigMot'), 'flash-warn', 2400);
+      }
+
+      // 5. Hardware Pedometer
+      sense.pedoOn = (flags & 1) !== 0;
+      $('vSteps').textContent = String(steps);
+      $('btnPedoToggle').textContent = sense.pedoOn ? 'Спри' : 'Старт';
+      $('btnPedoToggle').className = sense.pedoOn ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+
+      // 6. NFC Tag status
+      const nfcOn = (flags & 2) !== 0;
+      $('vNfcInfo').innerHTML =
+        `NFC-A Type 2 Tag &rarr; <a href="https://vank0.github.io/gymos" target="_blank" rel="noopener" style="color:var(--accent)">https://vank0.github.io/gymos</a> &middot; Статус: <strong style="color:${nfcOn ? 'var(--green)' : 'var(--amber)'}">${nfcOn ? 'Активен' : 'Изкл. (NFCPINS=GPIO)'}</strong> &middot; Докосвания: ${nfcSeq}`;
+
+      // 7. Voice KWS (Start / Stop / Go / Next / Rest)
+      sense.kwsOn     = (flags & 4) !== 0;
+      sense.enrolling = (flags & 8) !== 0;
+      const counts = [
+        tc0 & 3, (tc0 >> 2) & 3, (tc0 >> 4) & 3, (tc0 >> 6) & 3, tc1 & 3
+      ];
+      const totalTpl = counts.reduce((a, b) => a + b, 0);
+      $('kwsTplTotal').textContent = `Шаблони във Flash: ${totalTpl} / 15`;
+
+      const enrWord = (enr >> 4) & 0x0F;
+      const enrCode = enr & 0x0F;
+
+      document.querySelectorAll('.kws-card').forEach(card => {
+        const w = Number(card.dataset.wid);
+        const dots = card.querySelectorAll('.kws-dots i');
+        dots.forEach((d, idx) => d.classList.toggle('on', idx < counts[w]));
+        card.classList.toggle('enrolling', sense.enrolling && enrWord === w);
+      });
+
+      $('kwsMeterFill').style.width = ((sense.kwsOn || sense.enrolling) ? vRms : 0) + '%';
+      $('btnKwsToggle').textContent = sense.kwsOn ? 'Спри разпознаване' : 'Включи разпознаване';
+      $('btnKwsToggle').className = sense.kwsOn ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm';
+
+      const pk = $('pKws');
+      if (sense.enrolling && enrWord < 5) {
+        pk.textContent = 'Обучава ' + KWS_WORDS[enrWord] + '…';
+        pk.className = 'pill warn';
+        $('kwsStatusMsg').textContent = `Кажи ясно „${KWS_WORDS[enrWord]}“ близо до XIAO (до 6 s)…`;
+      } else if (sense.kwsOn) {
+        pk.textContent = 'Слуша на чипа';
+        pk.className = 'pill ok';
+        if (totalTpl === 0) {
+          $('kwsStatusMsg').textContent = 'Няма обучени шаблони — натисни „Обучи“ под думите по-долу.';
+        } else if (sense.lastEnrollByte === enr) {
+          $('kwsStatusMsg').textContent = 'Слуша на XIAO (MFCC+DTW) — кажи Start, Stop, Go, Next или Rest.';
+        }
+      } else {
+        pk.textContent = totalTpl ? `Готов (${totalTpl}/15)` : 'Готов (0 шаблона)';
+        pk.className = 'pill';
+      }
+
+      if (sense.lastEnrollByte !== enr) {
+        sense.lastEnrollByte = enr;
+        if (enrCode === 2 && enrWord < 5) {
+          $('kwsStatusMsg').textContent = `Запазен шаблон за „${KWS_WORDS[enrWord]}“ във Flash (${counts[enrWord]}/3)!`;
+        } else if (enrCode === 3 && enrWord < 5) {
+          $('kwsStatusMsg').textContent = `Не се чу достатъчно силно „${KWS_WORDS[enrWord]}“ — опитай пак по-близо.`;
+        } else if (enrCode === 4) {
+          $('kwsStatusMsg').textContent = 'Шаблоните са изтрити от Flash паметта.';
+        }
+      }
+
+      if (sense.lastVoiceSeq === null) {
+        sense.lastVoiceSeq = vSeq;
+      } else if (vSeq !== sense.lastVoiceSeq && vCmd < 5) {
+        sense.lastVoiceSeq = vSeq;
+        const wName = KWS_WORDS[vCmd];
+        sense.voiceHistory.unshift(`${wName} (${vConf}% · ${fmtClockNow()})`);
+        if (sense.voiceHistory.length > 6) sense.voiceHistory.pop();
+        $('kwsHistory').textContent = 'История: ' + sense.voiceHistory.join(' · ');
+        const card = document.querySelector(`.kws-card[data-wid="${vCmd}"]`);
+        if (card) {
+          card.classList.add('hit');
+          card.querySelector('.kws-conf').textContent = vConf + '%';
+          clearTimeout(sense.hitTimers[vCmd]);
+          sense.hitTimers[vCmd] = setTimeout(() => {
+            card.classList.remove('hit');
+            card.querySelector('.kws-conf').textContent = '';
+          }, 2600);
+        }
+      }
+    }
+
+    $('btnPedoToggle').addEventListener('click', () => {
+      if (!sensorsChar) return;
+      sendCtrl([0x08, sense.pedoOn ? 0 : 1]).catch(() => {});
+    });
+    $('btnPedoReset').addEventListener('click', () => {
+      if (!sensorsChar) return;
+      sendCtrl([0x08, 2]).catch(() => {});
+    });
+    $('btnKwsToggle').addEventListener('click', () => {
+      if (!sensorsChar) return;
+      sendCtrl([0x09, sense.kwsOn ? 0 : 1, 0]).catch(() => {});
+    });
+    $('btnKwsClearAll').addEventListener('click', () => {
+      if (!sensorsChar) return;
+      sendCtrl([0x09, 3, 255]).catch(() => {});
+    });
+    document.querySelectorAll('.kws-enroll-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!sensorsChar) return;
+        sendCtrl([0x09, 2, Number(btn.dataset.wid)]).catch(() => {});
+      });
+    });
+    document.querySelectorAll('.kws-clr-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!sensorsChar) return;
+        sendCtrl([0x09, 3, Number(btn.dataset.wid)]).catch(() => {});
+      });
+    });
 
     updateCalLabel();
     requestAnimationFrame(draw3dView);
