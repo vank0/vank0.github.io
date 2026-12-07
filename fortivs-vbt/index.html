@@ -234,6 +234,7 @@
     .divider { border-top: 1px solid var(--border); padding-top: 10px; }
     /* v1.8.1: the parts' health — the whole wiring, every pin; the problem lights up where it is */
     .health-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .health-boards[hidden] { display: none; }
     .health-boards.single { grid-template-columns: 1fr; }
     @media (max-width: 780px) { .health-boards { grid-template-columns: 1fr; } }
     .health-pane { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--card-2); min-width: 0; }
@@ -245,6 +246,9 @@
     .health-view { height: 420px; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #0d1214; }
     @media (max-width: 600px) { .health-view { height: 360px; } }
     .health-view:empty::after { content: 'Зареждам схемата…'; display: grid; place-items: center; height: 100%; color: var(--muted); font-size: .9rem; }
+    .health-svg-frame { display: block; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: #ffffff; transition: border-color .15s; }
+    .health-svg-frame:hover { border-color: var(--accent); }
+    .health-svg-frame img { display: block; width: 100%; height: auto; }
     .health-parts { display: flex; flex-wrap: wrap; gap: 6px; }
     .health-parts button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--card-2); color: var(--text); font: inherit; font-size: .82rem; cursor: pointer; }
     .health-parts button[aria-pressed="true"] { border-color: var(--text); }
@@ -339,6 +343,7 @@
         <div class="controls">
           <button type="button" class="btn btn-sm health-mode-btn" data-mode="both">И двете редом</button>
           <button type="button" class="btn btn-sm health-mode-btn" data-mode="bb">Бредборд SYB-170</button>
+          <button type="button" class="btn btn-sm health-mode-btn" data-mode="svg">SVG схема</button>
           <button type="button" class="btn btn-sm health-mode-btn" data-mode="perf">Перфорирана 40×32</button>
           <span id="pHealth" class="pill" style="margin-top:0">Несвързан</span>
         </div>
@@ -347,9 +352,9 @@
         <div class="health-pane" id="paneBB">
           <div class="health-pane-head">
             <strong>Мини бредборд SYB-170 (17×10)</strong>
-            <span class="health-pane-meta">45×42×18.5 mm &middot; 18.9 cm&sup2; &middot; 35.0 cm&sup3; &middot; без запояване</span>
+            <span class="health-pane-meta">46.3×34.3 mm &middot; 8 джъмпера &middot; без 4N33 и запояване</span>
           </div>
-          <div class="health-view" id="healthView" role="group" aria-label="Схема на свързване: мини бредборд SYB-170 с XIAO, лазер, дисплей, оптрон и зумер"></div>
+          <div class="health-view" id="healthView" role="group" aria-label="Интерактивна схема на свързване: мини бредборд SYB-170 с XIAO, лазер VL53L1X, OLED дисплей и пасивен пиезо зумер"></div>
         </div>
         <div class="health-pane" id="panePerf">
           <div class="health-pane-head">
@@ -358,6 +363,19 @@
           </div>
           <div class="health-view" id="healthViewPerf" role="group" aria-label="Схема на свързване: компактна перфорирана платка 15×12 (40×32 mm) с XIAO, лазер и OLED на една равнина без застъпване"></div>
         </div>
+      </div>
+      <div class="health-pane" id="paneSvg">
+        <div class="health-pane-head">
+          <strong>Чиста SVG схема · SYB-170 (XIAO h–d · VL53L1X 9g–12g · OLED 14j–17j · KPT-G1340P35A 1a/3a)</strong>
+          <div class="controls" style="gap: 6px;">
+            <span class="health-pane-meta">8 джъмпера &middot; <b>0 пресичания в f–j</b></span>
+            <a class="btn btn-sm" href="img/breadboard_full.svg" target="_blank" rel="noopener">Цял екран ↗</a>
+            <a class="btn btn-sm" href="img/breadboard_full.svg" download="fortivs_vbt1_syb170.svg">Свали SVG</a>
+          </div>
+        </div>
+        <a class="health-svg-frame" href="img/breadboard_full.svg" target="_blank" rel="noopener" title="Отвори векторната SVG схема в пълен размер">
+          <img src="img/breadboard_full.svg" alt="Свързване на мини бредборд SYB-170 — XIAO на h–d, VL53L1X на 9g–12g, OLED 0.91 на 14j–17j, пиезо KPT-G1340P35A в 1a/3a, LP503040 отдолу" loading="lazy" />
+        </a>
       </div>
       <div class="health-parts" id="healthParts" role="group" aria-label="Части"></div>
       <div class="health-detail" id="healthDetail" aria-live="polite"></div>
@@ -2487,10 +2505,12 @@
     const nexus = { apis: [] };
     function pickPart(k) { health.sel = k; renderHealth(); }
     function setBoardMode(mode) {
-      const m = (mode === 'bb' || mode === 'perf' || mode === 'both') ? mode : 'both';
+      const m = (mode === 'bb' || mode === 'perf' || mode === 'svg' || mode === 'both') ? mode : 'both';
       localStorage.setItem('vbt.nexusBoard', m);
-      $('paneBB').hidden = (m === 'perf');
-      $('panePerf').hidden = (m === 'bb');
+      $('healthBoards').hidden = (m === 'svg');
+      $('paneBB').hidden = (m === 'perf' || m === 'svg');
+      $('panePerf').hidden = (m === 'bb' || m === 'svg');
+      $('paneSvg').hidden = (m === 'perf');
       $('healthBoards').classList.toggle('single', m !== 'both');
       document.querySelectorAll('.health-mode-btn').forEach((b) => b.classList.toggle('btn-active', b.dataset.mode === m));
     }
@@ -2553,7 +2573,7 @@
           fault_steps: ['Не го закачай, докато платката е включена: това заключва шината.', 'Изключи захранването, закачи дисплея и го включи пак.'],
         },
         buzzer: {
-          ok: 'Нещо дърпа D0 надолу: базата на транзистора или оптронът на зумера. Значи зумерът е свързан.',
+          ok: 'Засечен е пасивен пиезо на D0–D2 (или драйвер на D0). Зумерът е свързан и готов.',
           missing: 'D0 стои на 3,3 V: към него не е свързано нищо. Зумерът е по желание: без него просто няма звук.',
         },
       };
