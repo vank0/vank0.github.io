@@ -142,13 +142,16 @@ function simTick(dt) {
 const VBT_SERVICE_UUID = '76627400-1fb5-459e-8fcc-c5c9c331914b';
 const VBT_SAMPLE_CHAR_UUID = '76627401-1fb5-459e-8fcc-c5c9c331914b';
 let bleDevice = null;
+// Inside index.html (#games) the page owns the connection, Bluetooth or USB, and forwards samples here
+const EMBED = window.parent !== window;
+let linkName = '', embedHidden = false;
 if (!navigator.bluetooth) { $('unsupportedBanner').style.display = 'block'; $('btnConnect').disabled = true; }
 
 function setBle(on) {
   inp.ble = on; inp.lastTs = null; inp.prevQ = null;
   $('btnConnect').disabled = on || !navigator.bluetooth;
   $('btnDisconnect').disabled = !on;
-  $('pSrc').textContent = on ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'Симулация';
+  $('pSrc').textContent = on ? (linkName || 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT')) : 'Симулация';
   $('pSrc').className = 'pill ' + (on ? 'ok' : 'warn');
   if (!on) showBatt(null, false);
   if (active) showOverlay(state === 'over' ? lastResult : undefined);
@@ -216,6 +219,18 @@ function onSample(e) {
   }
   inp.acc = lin * 0.00980665; // firmware: + = accelerating upward
   feed(inp.acc, inp.w, dt);
+}
+
+if (EMBED) {
+  addEventListener('message', e => {
+    if (e.source !== window.parent || !e.data) return;
+    const m = e.data;
+    if (m.vbt === 'sample') onSample({ target: { value: new DataView(m.buf) } });
+    else if (m.vbt === 'link') { const was = inp.ble; linkName = m.name; setBle(m.on); if (m.on && !was) calibrate(); }
+    else if (m.vbt === 'vis') embedHidden = !m.on;
+  });
+  const wrap = document.querySelector('.wrap');
+  new ResizeObserver(() => window.parent.postMessage({ vbt: 'h', h: wrap.offsetHeight + 28 }, '*')).observe(wrap);
 }
 
 function feed(a, w, dt) { if (state === 'play' && active && active.feed) active.feed(a, w, dt); }
@@ -2362,7 +2377,7 @@ function tick(dt, now) {
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  tick(dt, now);
+  if (!embedHidden) tick(dt, now);   // ponytail: an embed on a hidden page skips rendering
   requestAnimationFrame(frame);
 }
 renderMenu();
