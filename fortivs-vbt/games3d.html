@@ -73,7 +73,7 @@
     #hud .big { font-size: 1.35rem; font-weight: 800; }
     #hud .dim { color: #b8c4d8; font-weight: 500; font-size: 0.82rem; }
     #hud .go { color: var(--green); }
-    .tr { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px; }
+    .tr { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px; z-index: 2; }   /* above #ov, so "Всички игри" stays reachable */
     .tr .btn { background: rgba(8,12,20,.6); backdrop-filter: blur(6px); }
     #toast { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -50%); font-size: 2.2rem; font-weight: 900;
       letter-spacing: -0.02em; text-shadow: 0 4px 24px rgba(0,0,0,.6); pointer-events: none; opacity: 0; transition: opacity .25s;
