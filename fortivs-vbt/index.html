@@ -459,6 +459,7 @@
     /* ---------- OLED ---------- */
     .oled-frame { position: relative; padding: 14px; border-radius: 22px; box-shadow: var(--well); }
     .oled-frame canvas { image-rendering: pixelated; background: #000; border-radius: 6px; aspect-ratio: 4 / 1; height: auto; box-shadow: 0 0 0 6px #05070b; }
+    .oled-frame.portrait canvas { aspect-ratio: 1 / 4; width: auto; height: 360px; margin: 0 auto; }
     .oled-frame.breathing canvas { animation: oledBreath 1.2s ease-in-out infinite; }
     .oled-frame.blank::after {
       content: 'Екранът на сензора е изгасен. „Статус“ или „Покажи серията“ го събуждат.';
@@ -1066,7 +1067,7 @@
         <div class="page-head">
           <div>
             <h2>Дисплей 0,91″</h2>
-            <p>128×32 SSD1306 на шината на лазера (v1.7+). Огледалото рисува със същия шрифт като фърмуера, а редакторът праща твой екран.</p>
+            <p>128×32 SSD1306 на шината на лазера (v1.7+). Огледалото рисува със същия шрифт като фърмуера, а редакторът праща твой екран. От v2.5 екранът се върти с устройството: изправено на късата страна показва вертикалните сцени.</p>
           </div>
           <span id="pDisplay" class="pill">Несвързан</span>
         </div>
@@ -1097,7 +1098,7 @@
               <div class="controls"><button class="btn btn-sm" id="btnScStatus">Статус</button><button class="btn btn-sm" id="btnScOff">Изгаси</button></div>
               <div class="controls">
                 <label class="check-lbl">Контраст <input id="scContrast" type="range" min="1" max="255" value="143" style="width: 90px;" /></label>
-                <label class="check-lbl"><input id="scFlip" type="checkbox" /> Обърнат 180°</label>
+                <label class="check-lbl">Посока <select id="scRot"><option value="auto" selected>с устройството</option><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></label>
               </div>
               <div class="mono">„Намери“ от таблото кара екрана да пулсира.</div>
             </div>
@@ -3256,6 +3257,7 @@
     const OLED_FONT = {32:[0,0,0,0,0], 33:[0,0,95,0,0], 37:[35,19,8,100,98], 44:[0,80,48,0,0], 45:[8,8,8,8,8], 46:[0,96,96,0,0], 47:[32,16,8,4,2], 48:[62,81,73,69,62], 49:[0,66,127,64,0], 50:[66,97,81,73,70], 51:[33,65,69,75,49], 52:[24,20,18,127,16], 53:[39,69,69,69,57], 54:[60,74,73,73,48], 55:[1,113,9,5,3], 56:[54,73,73,73,54], 57:[6,73,73,41,30], 58:[0,54,54,0,0], 63:[2,1,81,9,6], 65:[126,9,9,9,126], 66:[127,73,73,73,54], 67:[62,65,65,65,34], 68:[127,65,65,34,28], 69:[127,73,73,73,65], 70:[127,9,9,9,1], 71:[62,65,73,73,122], 72:[127,8,8,8,127], 73:[0,65,127,65,0], 74:[32,64,65,63,1], 75:[127,8,20,34,65], 76:[127,64,64,64,64], 77:[127,2,12,2,127], 78:[127,4,8,16,127], 79:[62,65,65,65,62], 80:[127,9,9,9,6], 81:[62,65,81,33,94], 82:[127,9,25,41,70], 83:[70,73,73,73,49], 84:[1,1,127,1,1], 85:[63,64,64,64,63], 86:[31,32,64,32,31], 87:[63,64,56,64,63], 88:[99,20,8,20,99], 89:[3,4,120,4,3], 90:[97,81,73,69,67], 109:[124,4,24,4,120], 115:[72,84,84,84,32], 1040:[126,9,9,9,126], 1041:[127,73,73,73,49], 1042:[127,73,73,73,54], 1043:[127,1,1,1,1], 1044:[96,62,33,63,96], 1045:[127,73,73,73,65], 1046:[99,20,127,20,99], 1047:[34,65,73,73,54], 1048:[127,16,8,4,127], 1049:[124,33,18,9,124], 1050:[127,8,20,34,65], 1051:[96,30,1,1,127], 1052:[127,2,12,2,127], 1053:[127,8,8,8,127], 1054:[62,65,65,65,62], 1055:[127,1,1,1,127], 1056:[127,9,9,9,6], 1057:[62,65,65,65,34], 1058:[1,1,127,1,1], 1059:[39,72,72,72,63], 1060:[12,18,127,18,12], 1061:[99,20,8,20,99], 1062:[63,32,32,63,96], 1063:[7,8,8,8,127], 1064:[127,64,127,64,127], 1065:[63,32,63,32,127], 1066:[1,127,72,72,48], 1068:[127,72,72,72,48], 1070:[127,8,62,65,62], 1071:[70,41,25,9,127]};
     let displayChar = null, hasDisplay = false;
     const OW = 128, OH = 32;
+    let CW = OW, CH = OH;   // v2.5: the canvas drawn on, 32 x 128 while the mirror draws an upright scene
     function setDisplayPill(state) {
       const p = $('pDisplay');
       const map = { off: ['Несвързан', 'pill'], ok: ['Има дисплей', 'pill ok'], none: ['Няма свързан дисплей', 'pill warn'], old: ['Фърмуерът е без дисплей (< v1.7)', 'pill warn'] };
@@ -3265,11 +3267,11 @@
     // ---- a 1-bit frame in the SSD1306 page layout: index = (y >> 3) * 128 + x, bit y & 7 ----
     const newFrame = () => new Uint8Array(OW * OH / 8);
     function px(f, x, y, on = true) {
-      if (x < 0 || y < 0 || x >= OW || y >= OH) return;
-      const i = (y >> 3) * OW + x, b = 1 << (y & 7);
+      if (x < 0 || y < 0 || x >= CW || y >= CH) return;
+      const i = (y >> 3) * CW + x, b = 1 << (y & 7);
       if (on) f[i] |= b; else f[i] &= ~b;
     }
-    const pxGet = (f, x, y) => x >= 0 && y >= 0 && x < OW && y < OH && !!(f[(y >> 3) * OW + x] & (1 << (y & 7)));
+    const pxGet = (f, x, y) => x >= 0 && y >= 0 && x < CW && y < CH && !!(f[(y >> 3) * CW + x] & (1 << (y & 7)));
     function fill(f, x, y, w, h, on = true) { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) px(f, i, j, on); }
     function frame(f, x, y, w, h, on = true) { fill(f, x, y, w, 1, on); fill(f, x, y + h - 1, w, 1, on); fill(f, x, y, 1, h, on); fill(f, x + w - 1, y, 1, h, on); }
     // the device font has capitals only (and m, s): what it can't show turns into its capital, else '?'
@@ -3279,12 +3281,13 @@
       const up = ch.toUpperCase().codePointAt(0);
       return OLED_FONT[up] || OLED_FONT[63];
     }
-    function text(f, x, y, s, scale = 1, on = true) {
-      for (const ch of s) {
-        const g = glyphFor(ch);
-        for (let c = 0; c < 5; c++) for (let r = 0; r < 7; r++) if ((g[c] >> r) & 1) fill(f, x + c * scale, y + r * scale, scale, scale, on);
-        x += 6 * scale;
-      }
+    function glyph(f, x, y, ch, scale = 1, on = true) {
+      const g = glyphFor(ch);
+      for (let c = 0; c < 5; c++) for (let r = 0; r < 7; r++) if ((g[c] >> r) & 1) fill(f, x + c * scale, y + r * scale, scale, scale, on);
+    }
+    // adv = 0: a letter every 6 * scale px; the upright numbers pass a tighter one
+    function text(f, x, y, s, scale = 1, on = true, adv = 0) {
+      for (const ch of s) { glyph(f, x, y, ch, scale, on); x += adv || 6 * scale; }
       return x;
     }
     const textWidth = (s, scale = 1) => { const n = [...s].length; return n ? n * 6 * scale - scale : 0; };
@@ -3332,17 +3335,111 @@
       fill(f, 11, 15, 3, 3);
       text(f, 30, 3, 'НАМЕРИ', 2);
       text(f, 30, 22, 'МЕ');
-      let bars = 0;
-      if (rssi) { const lvl = (rssi + 90) * 5; bars = lvl <= 0 ? 1 : lvl >= 200 ? 5 : Math.floor((lvl + 39) / 40); }
+      const bars = findBars(rssi);
       for (let i = 0; i < 5; i++) { const h = 2 + i * 2; (i < bars ? fill : frame)(f, 96 + i * 6, 31 - h, 4, h); }
     }
     const drawFound = (f) => text(f, Math.floor((OW - textWidth('НАМЕРЕН!', 2)) / 2), 9, 'НАМЕРЕН!', 2);
+    // hot/cold bars from the phone's signal: rssi 0 = none yet; -90 dBm far .. -50 near
+    function findBars(rssi) {
+      if (!rssi) return 0;
+      const lvl = (rssi + 90) * 5;
+      return lvl <= 0 ? 1 : lvl >= 200 ? 5 : Math.floor((lvl + 39) / 40);
+    }
+
+    // ---- v2.5: the scenes upright on 32 x 128, as the firmware's drawXxxP (no burn-in shift here) ----
+    const textC = (f, y, s, scale = 1, on = true) => text(f, Math.trunc((CW - textWidth(s, scale)) / 2), y, s, scale, on);
+    function bigNum(f, y, s, scale = 0) {   // digits big and tight, 1 px apart
+      const n = s.length;
+      scale ||= n === 1 ? 4 : n === 2 ? 3 : 2;
+      text(f, Math.trunc((CW - (n * 5 * scale + n - 1)) / 2), y, s, scale, true, 5 * scale + 1);
+    }
+    function stack(f, y, s, scale, pitch, on = true) { for (const ch of s) { glyph(f, Math.trunc((CW - 5 * scale) / 2), y, ch, scale, on); y += pitch; } }
+    function line(f, x0, y0, x1, y1) {
+      const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+      for (let e = dx + dy; ; ) {
+        px(f, x0, y0);
+        if (x0 === x1 && y0 === y1) return;
+        const e2 = 2 * e;
+        if (e2 >= dy) { e += dy; x0 += sx; }
+        if (e2 <= dx) { e += dx; y0 += sy; }
+      }
+    }
+    // the firmware's 3x5 font (glyph35), the letters a device name needs: 5 rows x 3 bits, MSB first
+    const FONT35 = { A: 0b010101111101101, B: 0b110101110101110, C: 0b011100100100011, D: 0b110101101101110, E: 0b111100110100111, F: 0b111100110100100, I: 0b111010010010111, K: 0b101101110101101, L: 0b100100100100111, M: 0b101111111101101, O: 0b111101101101111, R: 0b110101110101101, S: 0b011100010001110, T: 0b111010010010010, U: 0b101101101101111, V: 0b101101101101010, X: 0b101101010101101, Z: 0b111001010100111, 0: 0b111101101101111, 1: 0b010110010010111, 2: 0b110001010100111, 3: 0b110001010001110, 4: 0b101101111001001, 5: 0b111100110001110, 6: 0b011100111101111, 7: 0b111001010010010, 8: 0b111101111101111, 9: 0b111101111001110 };
+    function text35C(f, y, s) {
+      let x = Math.trunc((CW - (s.length * 4 - 1)) / 2);
+      for (const ch of s) { const g = FONT35[ch] || 0; for (let k = 0; k < 15; k++) if ((g >> (14 - k)) & 1) px(f, x + k % 3, y + Math.floor(k / 3)); x += 4; }
+    }
+    function drawRepsP(f, sc) {
+      bigNum(f, 2, String(sc.reps));
+      fill(f, 4, 34, CW - 8, 1);
+      if (sc.mps100) { textC(f, 40, `${Math.floor(sc.mps100 / 100)},${String(sc.mps100 % 100).padStart(2, '0')}`); textC(f, 50, 'm/s'); }
+      if (sc.lifts.length >= 2) { textC(f, 62, `-${sc.loss}%`); if (sc.stop) textC(f, 71, `/${sc.stop}%`); }
+      const top = Math.max(1, ...sc.lifts), y0 = CH - 4 * sc.lifts.length;
+      sc.lifts.forEach((v, i) => fill(f, 1, y0 + i * 4 + 1, Math.max(1, Math.floor(v * 30 / top)), 3));
+    }
+    function drawStopP(f, sc, lit) {
+      if (lit) fill(f, 0, 0, CW, CH);
+      stack(f, 4, 'СПРИ', 3, 24, !lit);
+      textC(f, 103, `-${sc.loss}%`, 1, !lit);
+      if (sc.stop) textC(f, 114, `/${sc.stop}%`, 1, !lit);
+    }
+    function drawRestP(f, left, total) {
+      bigNum(f, 4, String(Math.floor(left / 60)).padStart(2, '0'), 3);
+      fill(f, 12, 27, 2, 2); fill(f, 18, 27, 2, 2);
+      bigNum(f, 32, String(left % 60).padStart(2, '0'), 3);
+      frame(f, 9, 58, 14, 68);
+      const h = total ? Math.floor(64 * left / total) : 0;
+      fill(f, 11, 124 - h, 10, h);
+    }
+    const drawGoP = (f) => stack(f, 17, 'ДАЙ!', 3, 24);
+    function drawStatusP(f) {
+      const pct = Math.min(100, Number($('vBatt').textContent) || 0);
+      frame(f, 4, 3, 20, 10); fill(f, 24, 6, 2, 4); fill(f, 6, 5, Math.floor(16 * pct / 100), 6);
+      textC(f, 17, `${pct}%`);
+      fill(f, 4, 29, CW - 8, 1);
+      textC(f, 34, 'BLE');
+      textC(f, 44, isBleConnected ? 'ОК' : 'ЧАКА');
+      let y = 60;
+      for (const part of (bleDevice?.name || 'Fortivs-VBT').toUpperCase().split('-')) { if (y >= CH - 5) break; text35C(f, y, part); y += 8; }
+    }
+    function drawFindP(f, tMs, rssi) {
+      for (let k = 0; k < 3; k++) circle(f, 16, 17, 1 + (Math.floor(tMs / 60) + k * 5) % 15);
+      fill(f, 15, 16, 3, 3);
+      text(f, 0, 42, 'ТУК', 2, true, 11);
+      text(f, 0, 60, 'СЪМ', 2, true, 11);
+      const bars = findBars(rssi);
+      for (let i = 0; i < 5; i++) { const h = 4 + i * 4; (i < bars ? fill : frame)(f, 1 + i * 6, CH - h, 4, h); }
+    }
+    function drawFoundP(f) {
+      for (let t = -1; t <= 1; t++) { line(f, 4, 48 + t, 12, 56 + t); line(f, 12, 56 + t, 27, 41 + t); }
+      textC(f, 66, 'ОК', 2);
+    }
+
+    // ---- v2.5: which way up, as the firmware picks it (pickRotation), from the live quaternion ----
+    // The top of quarter turn r points at (OLED_UP_AXIS - r) * 90 deg from the IMU's +X toward +Y.
+    const OLED_UP_AXIS = 0;   // keep in step with the sketch
+    function upAngleOff(ux, uy, r) { const d = Math.atan2(uy, ux) * 180 / Math.PI - (OLED_UP_AXIS - r) * 90; return ((d % 360) + 540) % 360 - 180; }
+    function pickRotation(ux, uy, cur) {
+      if (ux * ux + uy * uy < 0.25 || Math.abs(upAngleOff(ux, uy, cur)) < 65) return cur;   // flat, or near enough
+      let best = cur;
+      for (let r = 0; r < 4; r++) if (Math.abs(upAngleOff(ux, uy, r)) <= 45) best = r;
+      return best;
+    }
+    const rot = { now: 0, cand: 0, candMs: 0 };
+    function mirrorRotation(now) {   // a new turn must hold 400 ms, a fixed one wins at once
+      const sel = $('scRot').value, { qw, qx, qy, qz } = live;
+      const want = sel === 'auto' ? pickRotation(2 * (qx * qz - qw * qy), 2 * (qw * qx + qy * qz), rot.now) : Number(sel);
+      if (want !== rot.cand) { rot.cand = want; rot.candMs = now; }
+      if (rot.cand !== rot.now && (sel !== 'auto' || now - rot.candMs >= 400)) rot.now = rot.cand;
+      return rot.now;
+    }
 
     // ---- paint a frame onto a canvas like the panel: lit pixels white, a faint grid of the dark ones ----
     function paint(canvas, f, grid = false) {
-      const g = canvas.getContext('2d'), S = canvas.width / OW;
+      const g = canvas.getContext('2d'), S = canvas.width / CW;
       g.fillStyle = '#000'; g.fillRect(0, 0, canvas.width, canvas.height);
-      for (let y = 0; y < OH; y++) for (let x = 0; x < OW; x++) {
+      for (let y = 0; y < CH; y++) for (let x = 0; x < CW; x++) {
         const on = pxGet(f, x, y);
         if (on) { g.fillStyle = '#eaf4ff'; g.fillRect(x * S, y * S, S - (S > 3 ? 1 : 0), S - (S > 3 ? 1 : 0)); }
         else if (grid) { g.fillStyle = '#0c1424'; g.fillRect(x * S, y * S, S - 1, S - 1); }
@@ -3361,15 +3458,21 @@
       const found = !mirror.find && mirror.foundAt && now - mirror.foundAt < 2500;
       $('mirrorFrame').classList.toggle('breathing', mirror.find);
       $('mirrorFrame').classList.toggle('blank', !mirror.find && !found && mirror.scene === 'off' && now >= mirror.statusUntil);
-      if (mirror.find) drawFind(f, now - mirror.findSince, mirror.findRssi);
-      else if (found) drawFound(f);
-      else if (mirror.scene === 'reps') drawReps(f, mirror.sc);
-      else if (mirror.scene === 'stop') drawStop(f, mirror.sc, Math.floor(age / 333) % 2 === 0);
-      else if (mirror.scene === 'rest') drawRest(f, Math.max(0, mirror.rest - Math.floor(age / 1000)), mirror.restTotal);
-      else if (mirror.scene === 'go') drawGo(f);
-      else if (mirror.scene === 'custom') f.set(mirror.custom);
-      else if (now < mirror.statusUntil) drawStatus(f);
-      paint($('mirrorCanvas'), f);
+      // v2.5: on a short end the upright scenes; the custom picture stays wide (the device picks 0 or 180)
+      const turn = mirrorRotation(now), custom = !mirror.find && !found && mirror.scene === 'custom';
+      const tall = !custom && (turn & 1) === 1, cv = $('mirrorCanvas');
+      if (tall !== cv.height > cv.width) { [cv.width, cv.height] = [cv.height, cv.width]; $('mirrorFrame').classList.toggle('portrait', tall); }
+      if (tall) [CW, CH] = [OH, OW];
+      if (mirror.find) (tall ? drawFindP : drawFind)(f, now - mirror.findSince, mirror.findRssi);
+      else if (found) (tall ? drawFoundP : drawFound)(f);
+      else if (mirror.scene === 'reps') (tall ? drawRepsP : drawReps)(f, mirror.sc);
+      else if (mirror.scene === 'stop') (tall ? drawStopP : drawStop)(f, mirror.sc, Math.floor(age / 333) % 2 === 0);
+      else if (mirror.scene === 'rest') (tall ? drawRestP : drawRest)(f, Math.max(0, mirror.rest - Math.floor(age / 1000)), mirror.restTotal);
+      else if (mirror.scene === 'go') (tall ? drawGoP : drawGo)(f);
+      else if (custom) f.set(mirror.custom);
+      else if (now < mirror.statusUntil) (tall ? drawStatusP : drawStatus)(f);
+      paint(cv, f);
+      CW = OW; CH = OH;   // the editor draws wide
       requestAnimationFrame(mirrorTick);
     }
     requestAnimationFrame(mirrorTick);
@@ -3413,10 +3516,12 @@
       mirror.scene = 'off'; mirror.statusUntil = performance.now() + 10000;
       sendDisplay([0x00]).catch(() => {});
     });
-    const sendConfig = (off = false) => sendDisplay([0x10, Number($('scContrast').value), ($('scFlip').checked ? 1 : 0) | (off ? 2 : 0)]).catch(() => {});
+    // v2.5: bit4 = a fixed turn in bits 2-3, 0 = turn with the device; bit0 at 180 too, so sensors before v2.5 still flip
+    function rotFlags() { const v = $('scRot').value; return v === 'auto' ? 0 : 0x10 | (Number(v) << 2) | (v === '2' ? 1 : 0); }
+    const sendConfig = (off = false) => sendDisplay([0x10, Number($('scContrast').value), rotFlags() | (off ? 2 : 0)]).catch(() => {});
     $('btnScOff').addEventListener('click', () => { mirror.scene = 'off'; mirror.statusUntil = 0; sendConfig(true); });
     $('scContrast').addEventListener('change', () => sendConfig());
-    $('scFlip').addEventListener('change', () => sendConfig());
+    $('scRot').addEventListener('change', () => sendConfig());
 
     // ---- the editor ----
     const ed = { f: newFrame(), tool: 'pen', undo: [], drag: null, preview: null };
