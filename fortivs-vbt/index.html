@@ -33,8 +33,9 @@
       --amber: #a35b00;
       --red: #c62239;
       --purple: #6a48d6;
-      --screen: #0c121d;
-      --screen-ink: #c9d3e3;
+      --screen: #edf0f5;
+      --screen-ink: #2b3548;
+      --screen-dim: #6b768c;
       --raise: 8px 8px 18px var(--lo), -8px -8px 18px var(--hi);
       --raise-sm: 4px 4px 9px var(--lo), -4px -4px 9px var(--hi);
       --raise-xs: 2px 2px 5px var(--lo), -2px -2px 5px var(--hi);
@@ -63,6 +64,8 @@
       --red: #ff5d6e;
       --purple: #a78bfa;
       --screen: #090d14;
+      --screen-ink: #c9d3e3;
+      --screen-dim: #8796ae;
       --convex: linear-gradient(145deg, color-mix(in oklab, var(--face), #fff 6%), color-mix(in oklab, var(--face), #000 16%));
     }
 
@@ -117,13 +120,14 @@
       display: flex; align-items: baseline; gap: 18px;
       padding: 9px 16px; border-radius: 14px;
       background: var(--screen); color: var(--screen-ink);
-      box-shadow: var(--well), inset 0 0 0 1px rgba(0, 0, 0, .35);
+      box-shadow: var(--press);
       font-variant-numeric: tabular-nums; white-space: nowrap;
     }
-    .lcd b { font: 600 17px/1 var(--display); color: #fff; letter-spacing: -0.02em; }
-    .lcd small { font-size: 11.5px; color: #8796ae; margin-left: 3px; }
-    .lcd .src { font-size: 11.5px; font-weight: 600; color: #8796ae; }
-    html[data-ble="on"] .lcd .src, html[data-usb="on"] .lcd .src { color: #63e39b; }
+    html[data-theme="dark"] .lcd { box-shadow: var(--well), inset 0 0 0 1px rgba(0, 0, 0, .35); }
+    .lcd b { font: 600 17px/1 var(--display); color: var(--ink); letter-spacing: -0.02em; }
+    .lcd small { font-size: 11.5px; color: var(--screen-dim); margin-left: 3px; }
+    .lcd .src { font-size: 11.5px; font-weight: 600; color: var(--screen-dim); }
+    html[data-ble="on"] .lcd .src, html[data-usb="on"] .lcd .src { color: var(--green); }
     .links { display: flex; align-items: center; gap: 10px; }
     .lcd + .links { margin-left: 0; }
 
@@ -487,7 +491,7 @@
       margin: 0; height: 340px; overflow: auto; border-radius: 14px; padding: 12px 14px;
       background: var(--screen); color: var(--screen-ink);
       font: 12.5px/1.55 var(--code); white-space: pre-wrap; word-break: break-word;
-      scrollbar-color: #33415a transparent;
+      scrollbar-color: color-mix(in oklab, var(--screen-dim), transparent 40%) transparent;
     }
 
     /* ---------- USB / Web Serial ---------- */
@@ -531,10 +535,10 @@
     .console .ln { display: block; }
     .console .ln[hidden] { display: none; }
     .console .t { color: hsl(var(--h, 210) 85% 70%); font-weight: 600; }
-    .console .ln.fw { color: #fff; font-weight: 600; }
-    .console .ln.me { color: #7aa3ff; }
-    .console .ln.tele { color: #6c7a92; }
-    .console:empty::before { content: 'Тук ще се появи всичко, което сензорът пише по USB.'; color: #6c7a92; }
+    .console .ln.fw { color: var(--ink); font-weight: 600; }
+    .console .ln.me { color: var(--accent); }
+    .console .ln.tele { color: var(--screen-dim); }
+    .console:empty::before { content: 'Тук ще се появи всичко, което сензорът пише по USB.'; color: var(--screen-dim); }
     .console-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .console-bar input[type="search"] { flex: 1 1 200px; }
     .chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 10 1 300px; }
@@ -1188,7 +1192,7 @@
         <div class="page-head">
           <div>
             <h2>USB кабел</h2>
-            <p>Web Serial говори директно със сензора по кабела: конзола, команди за проверка, паспорт на устройството, здравето на Bluetooth връзката и резонансът на зумера. Таблото и 3D работят и само по USB, с 5 проби в секунда.</p>
+            <p>Web Serial говори директно със сензора по кабела: конзола, команди за проверка, паспорт на устройството, здравето на Bluetooth връзката и резонансът на зумера. Таблото, 3D, темпото и игрите работят и само по USB: фърмуер v2.4 праща всяка проба (до 50 в секунда), по-старият 5 в секунда.</p>
           </div>
           <div class="controls">
             <span id="usbPort" class="pill">Няма порт</span>
@@ -1302,6 +1306,30 @@
   <div class="toasts" id="toasts" aria-live="polite"></div>
 
   <script>
+    // Canvas palette per theme. Triples feed rgba(); solids are plain colours.
+    // Dark = neon on a deep screen; light = the same hues darkened to read on a pale recessed screen.
+    const PAL = {
+      dark: {
+        grid: '148, 163, 184', sky: '56, 189, 248', muted: '142, 160, 188', ink: '238, 242, 249', hi: '255, 255, 255',
+        green: '34, 197, 94', amber: '245, 158, 11', red: '239, 68, 68', violet: '167, 139, 250', violet2: '196, 181, 253',
+        mint: '134, 239, 172', label: '165, 180, 205', line: '125, 150, 190', blue: '91, 140, 255', blue2: '122, 163, 255',
+        pink: '255, 93, 110', gold: '255, 209, 102', orange: '243, 168, 64',
+        bg0: '#111a2c', bg1: '#060a11', bgFlat: '#060a11', core0: '#22304b', core1: '#0a101b', rule: '#1b2436', light: false
+      },
+      light: {
+        grid: '71, 85, 105', sky: '2, 132, 199', muted: '86, 97, 122', ink: '25, 33, 49', hi: '25, 33, 49',
+        green: '22, 150, 70', amber: '207, 112, 6', red: '214, 36, 50', violet: '124, 58, 237', violet2: '109, 40, 217',
+        mint: '21, 128, 61', label: '78, 90, 114', line: '96, 110, 138', blue: '31, 91, 216', blue2: '41, 101, 226',
+        pink: '198, 34, 57', gold: '196, 132, 0', orange: '180, 83, 9',
+        bg0: '#f9fafc', bg1: '#e3e8ef', bgFlat: '#edf0f5', core0: '#ffffff', core1: '#d9dfe8', rule: '#d3d9e3', light: true
+      }
+    };
+    let C = PAL[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'];
+    new MutationObserver(() => {
+      C = PAL[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'];
+      for (const f of ['drawRawChart', 'drawSpark', 'drawCal']) if (typeof window[f] === 'function') window[f]();   // the ones not redrawn every frame
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
     const VBT_SERVICE_UUID     = '76627400-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_SAMPLE_CHAR_UUID = '76627401-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_CTRL_CHAR_UUID   = '76627402-1fb5-459e-8fcc-c5c9c331914b';
@@ -1934,8 +1962,8 @@
 
       // Deep radial studio backdrop
       const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.45, 20, W * 0.5, H * 0.5, W * 0.65);
-      bgGrad.addColorStop(0, '#0f1728');
-      bgGrad.addColorStop(1, '#060911');
+      bgGrad.addColorStop(0, C.bg0);
+      bgGrad.addColorStop(1, C.bg1);
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
@@ -2010,7 +2038,7 @@
       const gridHalf = 1.25, step = 0.25;
       for (let g = -gridHalf; g <= gridHalf + 0.001; g += step) {
         const isCenter = Math.abs(g) < 0.001;
-        const col = isCenter ? 'rgba(148, 163, 184, 0.24)' : 'rgba(148, 163, 184, 0.09)';
+        const col = isCenter ? `rgba(${C.grid}, 0.24)` : `rgba(${C.grid}, 0.09)`;
         drawSeg([g, -gridHalf, 0], [g, gridHalf, 0], col, isCenter ? 1.2 : 1);
         drawSeg([-gridHalf, g, 0], [gridHalf, g, 0], col, isCenter ? 1.2 : 1);
       }
@@ -2027,9 +2055,9 @@
       const bx = mulMat3Vec(R, [1, 0, 0]);
       const by = mulMat3Vec(R, [0, 1, 0]);
 
-      const beamRgb = valid ? '56, 189, 248'
-        : (bridge ? '34, 197, 94'
-        : (live.rangeStatus === 7 || live.rangeStatus === 2 ? '245, 158, 11' : '239, 68, 68'));
+      const beamRgb = valid ? C.sky
+        : (bridge ? C.green
+        : (live.rangeStatus === 7 || live.rangeStatus === 2 ? C.amber : C.red));
 
       const coneSegs = 20;
       const footPts3d = [];
@@ -2094,11 +2122,11 @@
       const tiltNow = Math.acos(cosT) * 180 / Math.PI;
       if (tiltNow > 3.0) {
         const horizProj = [hitPt[0], hitPt[1], 0];
-        drawSeg(hitPt, horizProj, 'rgba(167, 139, 250, 0.85)', 1.8, [5, 4]);
-        drawSeg([0, 0, 0], horizProj, 'rgba(167, 139, 250, 0.45)', 1.2, [3, 4]);
+        drawSeg(hitPt, horizProj, `rgba(${C.violet}, 0.85)`, 1.8, [5, 4]);
+        drawSeg([0, 0, 0], horizProj, `rgba(${C.violet}, 0.45)`, 1.2, [3, 4]);
         const midPlumb = proj([hitPt[0], hitPt[1], hitPt[2] * 0.5]);
         if (midPlumb) {
-          ctx.fillStyle = '#c4b5fd';
+          ctx.fillStyle = `rgb(${C.violet2})`;
           ctx.font = '600 11px ui-monospace, monospace';
           ctx.fillText('h=' + Math.round(hM * 1000) + 'mm', midPlumb.x + 6, midPlumb.y);
         }
@@ -2138,7 +2166,7 @@
       // Glowing status LED dot on top of enclosure
       const ledPt = proj(mulMat3Vec(R, [-0.12, 0.0, 0.058]));
       if (ledPt) {
-        ctx.fillStyle = liveOn() ? '#22c55e' : '#38bdf8';
+        ctx.fillStyle = liveOn() ? `rgb(${C.green})` : `rgb(${C.sky})`;
         ctx.beginPath();
         ctx.arc(ledPt.x, ledPt.y, 3.2, 0, Math.PI * 2);
         ctx.fill();
@@ -2146,22 +2174,22 @@
 
       // 5. Local Sensor Axes (+X red, +Y green, +Z cyan)
       const axLen = 0.34;
-      drawSeg([0, 0, 0], mulMat3Vec(R, [axLen, 0, 0]), '#ef4444', 2);
-      drawSeg([0, 0, 0], mulMat3Vec(R, [0, axLen, 0]), '#22c55e', 2);
-      drawSeg([0, 0, 0], mulMat3Vec(R, [0, 0, axLen]), '#38bdf8', 2);
+      drawSeg([0, 0, 0], mulMat3Vec(R, [axLen, 0, 0]), `rgb(${C.red})`, 2);
+      drawSeg([0, 0, 0], mulMat3Vec(R, [0, axLen, 0]), `rgb(${C.green})`, 2);
+      drawSeg([0, 0, 0], mulMat3Vec(R, [0, 0, axLen]), `rgb(${C.sky})`, 2);
 
       // 6. Earth-Vertical Linear Acceleration Vector Arrow (amber, world +Z/-Z)
       const clampedAcc = Math.max(-12, Math.min(12, accMs2));
       if (Math.abs(clampedAcc) > 0.15) {
         const arrowLen = (clampedAcc / 10) * 0.72;
         const aTip = [0, 0, arrowLen];
-        drawSeg([0, 0, 0], aTip, '#f59e0b', 3.4);
+        drawSeg([0, 0, 0], aTip, `rgb(${C.amber})`, 3.4);
         const pTip = proj(aTip);
         const pBase = proj([0, 0, 0]);
         if (pTip && pBase) {
           const ang = Math.atan2(pTip.y - pBase.y, pTip.x - pBase.x);
           const hl = 10;
-          ctx.fillStyle = '#f59e0b';
+          ctx.fillStyle = `rgb(${C.amber})`;
           ctx.beginPath();
           ctx.moveTo(pTip.x, pTip.y);
           ctx.lineTo(pTip.x - hl * Math.cos(ang - 0.45), pTip.y - hl * Math.sin(ang - 0.45));
@@ -2173,7 +2201,7 @@
 
       // 7. Crisp Telemetry HUD Overlays
       ctx.font = '600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = 'rgba(238, 242, 249, 0.9)';
+      ctx.fillStyle = `rgba(${C.ink}, 0.9)`;
       ctx.fillText(`Roll  ${rollDeg >= 0 ? '+' : '−'}${Math.abs(rollDeg).toFixed(1)}°`, 12, 22);
       ctx.fillText(`Pitch ${pitchDeg >= 0 ? '+' : '−'}${Math.abs(pitchDeg).toFixed(1)}°`, 12, 38);
       ctx.fillText(`Yaw   ${yawDeg >= 0 ? '+' : '−'}${Math.abs(yawDeg).toFixed(1)}°`, 12, 54);
@@ -2181,15 +2209,15 @@
       ctx.textAlign = 'right';
       ctx.fillStyle = `rgb(${beamRgb})`;
       ctx.fillText(`ROI ${roi}×${roi} (~${fovDeg}° FoV)`, W - 12, 22);
-      ctx.fillStyle = 'rgba(238, 242, 249, 0.85)';
+      ctx.fillStyle = `rgba(${C.ink}, 0.85)`;
       ctx.fillText(`Петно: Ø ${footDiamCm} cm @ ${(distM * 100).toFixed(0)} cm`, W - 12, 38);
       if (!liveOn()) {
-        ctx.fillStyle = 'rgba(142, 160, 188, 0.8)';
+        ctx.fillStyle = `rgba(${C.muted}, 0.8)`;
         ctx.fillText('Демо режим — свържи Fortivs-VBT-1', W - 12, 54);
       }
       ctx.textAlign = 'left';
 
-      ctx.fillStyle = 'rgba(142, 160, 188, 0.9)';
+      ctx.fillStyle = `rgba(${C.muted}, 0.9)`;
       ctx.fillText(
         `d=${Math.round(distM * 1000)} mm · h=${Math.round(hM * 1000)} mm · a_z=${accMs2.toFixed(2)} m/s² · sig=${sig.toFixed(1)} MCPS`,
         12, H - 12
@@ -2254,7 +2282,7 @@
       const W = canvas.width, H = canvas.height;
       ctx.clearRect(0, 0, W, H);
 
-      ctx.strokeStyle = '#1b2436';
+      ctx.strokeStyle = C.rule;
       ctx.lineWidth = 1;
       for (let i = 1; i < 4; i++) {
         const y = (H / 4) * i;
@@ -2273,7 +2301,7 @@
 
       const toY = v => H - ((v - minD) / (maxD - minD)) * (H - 16) - 8;
 
-      ctx.strokeStyle = 'rgba(245, 158, 11, 0.72)';
+      ctx.strokeStyle = `rgba(${C.amber}, 0.72)`;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       for (let i = 0; i < traceHistory.length; i++) {
@@ -2285,7 +2313,7 @@
       ctx.stroke();
 
       // Mathematical bridge segments (dashed emerald green)
-      ctx.strokeStyle = '#22c55e';
+      ctx.strokeStyle = `rgb(${C.green})`;
       ctx.lineWidth = 2.2;
       ctx.setLineDash([4, 4]);
       for (let i = 1; i < traceHistory.length; i++) {
@@ -2303,7 +2331,7 @@
       ctx.setLineDash([]);
 
       // Raw laser samples (solid cyan)
-      ctx.strokeStyle = '#38bdf8';
+      ctx.strokeStyle = `rgb(${C.sky})`;
       ctx.lineWidth = 2.1;
       ctx.beginPath();
       let started = false;
@@ -2316,7 +2344,7 @@
       }
       ctx.stroke();
 
-      ctx.fillStyle = '#8ea0bc';
+      ctx.fillStyle = `rgb(${C.muted})`;
       ctx.font = '11px ui-monospace, monospace';
       ctx.fillText(Math.round(maxD) + ' mm', 8, 14);
       ctx.fillText(Math.round(minD) + ' mm', 8, H - 5);
@@ -2450,14 +2478,14 @@
         // Subtle inner-edge hint if drifting past 65% of tunnel half-width during ramps
         if (absDiff > tol * 0.65 && Math.abs(curTarget.vel) > 0.05) {
           const deltaS = diff / curTarget.vel;
-          if (deltaS > 0) return { text: 'Леко бързаш', short: 'леко бързаш', color: '#86efac', status: 'ok' };
-          return { text: 'Леко изоставаш', short: 'леко изоставаш', color: '#86efac', status: 'ok' };
+          if (deltaS > 0) return { text: 'Леко бързаш', short: 'леко бързаш', color: `rgb(${C.mint})`, status: 'ok' };
+          return { text: 'Леко изоставаш', short: 'леко изоставаш', color: `rgb(${C.mint})`, status: 'ok' };
         }
-        return { text: 'Идеално темпо', short: 'ОК', color: '#22c55e', status: 'ok' };
+        return { text: 'Идеално темпо', short: 'ОК', color: `rgb(${C.green})`, status: 'ok' };
       }
 
       const severe = absDiff > tol * 1.65;
-      const col = severe ? '#ef4444' : '#f59e0b';
+      const col = severe ? `rgb(${C.red})` : `rgb(${C.amber})`;
 
       if (curTarget.phaseKey === 'ECC') {
         // Target moving DOWN (vel < 0): below target (diff < 0) => RUSHING! above target (diff > 0) => LAGGING!
@@ -2487,7 +2515,7 @@
         return { text: 'Изоставаш · качи догоре', short: 'КАЧИ ГОРЕ ↑', color: col, status: severe ? 'err' : 'warn' };
       }
 
-      return { text: 'Готов', short: '', color: '#8ea0bc', status: 'ok' };
+      return { text: 'Готов', short: '', color: `rgb(${C.muted})`, status: 'ok' };
     }
 
     let audioCtx = null;
@@ -2653,16 +2681,16 @@
       const yTopPx = yToPx(1.0);
       const yBotPx = yToPx(0.0);
 
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.strokeStyle = `rgba(${C.grid}, 0.14)`;
       ctx.lineWidth = 1;
       ctx.setLineDash([4, 5]);
       [0, 0.25, 0.5, 0.75, 1].forEach(lvl => {
         const py = yToPx(lvl);
-        ctx.strokeStyle = lvl === 0.5 ? 'rgba(56, 189, 248, 0.26)' : 'rgba(148, 163, 184, 0.13)';
+        ctx.strokeStyle = lvl === 0.5 ? `rgba(${C.sky}, 0.26)` : `rgba(${C.grid}, 0.13)`;
         ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(W, py); ctx.stroke();
       });
       ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.55)';
+      ctx.fillStyle = `rgba(${C.sky}, 0.55)`;
       ctx.font = '10px ui-monospace, monospace';
       ctx.fillText('СРЕДА 50%', 10, yToPx(0.5) - 4);
 
@@ -2676,8 +2704,8 @@
         if (s < 0) continue;
         const x = playheadX + (s - nowT) * pxPerSec;
         ctx.strokeStyle = (s % Math.round(tp.period || 1) === 0)
-          ? 'rgba(56, 189, 248, 0.22)'
-          : 'rgba(148, 163, 184, 0.08)';
+          ? `rgba(${C.sky}, 0.22)`
+          : `rgba(${C.grid}, 0.08)`;
         ctx.lineWidth = 1;
         ctx.beginPath(); ctx.moveTo(x, padTop - 8); ctx.lineTo(x, H - padBot + 8); ctx.stroke();
       }
@@ -2693,11 +2721,11 @@
 
       const tunnelGrad = ctx.createLinearGradient(0, padTop, 0, H - padBot);
       if (sim.running && !inZone) {
-        tunnelGrad.addColorStop(0, 'rgba(245, 158, 11, 0.16)');
-        tunnelGrad.addColorStop(1, 'rgba(239, 68, 68, 0.12)');
+        tunnelGrad.addColorStop(0, `rgba(${C.amber}, 0.16)`);
+        tunnelGrad.addColorStop(1, `rgba(${C.red}, 0.12)`);
       } else {
-        tunnelGrad.addColorStop(0, 'rgba(56, 189, 248, 0.20)');
-        tunnelGrad.addColorStop(1, 'rgba(34, 197, 94, 0.14)');
+        tunnelGrad.addColorStop(0, `rgba(${C.sky}, 0.20)`);
+        tunnelGrad.addColorStop(1, `rgba(${C.green}, 0.14)`);
       }
 
       ctx.beginPath();
@@ -2707,7 +2735,7 @@
       ctx.fillStyle = tunnelGrad;
       ctx.fill();
 
-      const wallColor = (sim.running && !inZone) ? 'rgba(245, 158, 11, 0.78)' : 'rgba(56, 189, 248, 0.78)';
+      const wallColor = (sim.running && !inZone) ? `rgba(${C.amber}, 0.78)` : `rgba(${C.sky}, 0.78)`;
       ctx.strokeStyle = wallColor;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
@@ -2717,7 +2745,7 @@
       lowerPts.forEach(([x, y], i) => i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y));
       ctx.stroke();
 
-      ctx.strokeStyle = 'rgba(238, 242, 249, 0.30)';
+      ctx.strokeStyle = `rgba(${C.ink}, 0.30)`;
       ctx.lineWidth = 1.3;
       ctx.setLineDash([5, 6]);
       ctx.beginPath();
@@ -2740,7 +2768,7 @@
         marks.forEach(m => {
           const mx = playheadX + (m.t - nowT) * pxPerSec;
           if (mx > playheadX + 24 && mx < W - 24) {
-            ctx.fillStyle = 'rgba(238, 242, 249, 0.72)';
+            ctx.fillStyle = `rgba(${C.ink}, 0.72)`;
             const labelY = m.y === 0 ? yToPx(0) + 18 : (m.y === 1 ? yToPx(1) - 12 : yToPx(0.5) + 4);
             ctx.fillText(m.label, mx, labelY);
           }
@@ -2748,7 +2776,7 @@
       }
       ctx.textAlign = 'left';
 
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.strokeStyle = `rgba(${C.hi}, 0.25)`;
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath(); ctx.moveTo(playheadX, 10); ctx.lineTo(playheadX, H - 10); ctx.stroke();
@@ -2762,27 +2790,27 @@
           const x0 = playheadX + (p0.t - nowT) * pxPerSec;
           const x1 = playheadX + (p1.t - nowT) * pxPerSec;
           if (x1 < 0) continue;
-          ctx.strokeStyle = p1.inZone ? '#22c55e' : (p1.nearZone ? '#f59e0b' : '#ef4444');
+          ctx.strokeStyle = p1.inZone ? `rgb(${C.green})` : (p1.nearZone ? `rgb(${C.amber})` : `rgb(${C.red})`);
           ctx.beginPath(); ctx.moveTo(x0, yToPx(p0.y)); ctx.lineTo(x1, yToPx(p1.y)); ctx.stroke();
         }
       }
 
       const targetPy = yToPx(curTarget.y);
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+      ctx.strokeStyle = `rgba(${C.hi}, 0.55)`;
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(playheadX, targetPy, 11, 0, Math.PI * 2); ctx.stroke();
 
       const ballPy = yToPx(userY);
-      const ballColor = inZone ? '#22c55e' : (nearZone ? '#f59e0b' : '#ef4444');
+      const ballColor = inZone ? `rgb(${C.green})` : (nearZone ? `rgb(${C.amber})` : `rgb(${C.red})`);
       const halo = ctx.createRadialGradient(playheadX, ballPy, 4, playheadX, ballPy, 26);
-      halo.addColorStop(0, inZone ? 'rgba(34, 197, 94, 0.55)' : (nearZone ? 'rgba(245, 158, 11, 0.55)' : 'rgba(239, 68, 68, 0.55)'));
+      halo.addColorStop(0, inZone ? `rgba(${C.green}, 0.55)` : (nearZone ? `rgba(${C.amber}, 0.55)` : `rgba(${C.red}, 0.55)`));
       halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = halo;
       ctx.beginPath(); ctx.arc(playheadX, ballPy, 26, 0, Math.PI * 2); ctx.fill();
 
       ctx.fillStyle = ballColor;
       ctx.beginPath(); ctx.arc(playheadX, ballPy, 9.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#ffffff';
+      ctx.strokeStyle = `rgb(${C.hi})`;
       ctx.lineWidth = 2.2;
       ctx.stroke();
 
@@ -2791,9 +2819,9 @@
         const mx = playheadX + (m.t - nowT) * pxPerSec;
         if (mx < 16 || mx > playheadX + 8) continue;
         const my = yToPx(m.y);
-        ctx.fillStyle = '#22c55e';
+        ctx.fillStyle = `rgb(${C.green})`;
         ctx.beginPath(); ctx.arc(mx, my, 5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#eef2f9';
+        ctx.fillStyle = `rgb(${C.ink})`;
         ctx.font = '700 10.5px ui-monospace, monospace';
         ctx.fillText('#' + m.num + ' (' + m.romPct + '%)', mx - 12, my - 10);
       }
@@ -2804,7 +2832,7 @@
         ctx.fillText(coach.short, playheadX + 16, ballPy + 4);
       }
 
-      ctx.fillStyle = '#8ea0bc';
+      ctx.fillStyle = `rgb(${C.muted})`;
       ctx.font = '10px ui-monospace, monospace';
       ctx.fillText('ГОРЕ 100% (' + Math.round(sim.topMm) + ' mm)', 10, yTopPx - 10);
       ctx.fillText('ДОЛУ 0% (' + Math.round(sim.bottomMm) + ' mm)', 10, yBotPx + 18);
@@ -3461,7 +3489,7 @@
       const W = cssW, H = cssH;
 
       // Dark LiDAR console backdrop
-      ctx.fillStyle = '#05080f';
+      ctx.fillStyle = C.bgFlat;
       ctx.fillRect(0, 0, W, H);
 
       const cam = lidar.cam;
@@ -3497,7 +3525,7 @@
       ctx.font = '10px ui-monospace, monospace';
       for (const rad of [0.5, 1.0, 1.5, 2.0, 2.5]) {
         const segs = 36;
-        ctx.strokeStyle = rad === 1.0 || rad === 2.0 ? 'rgba(56, 189, 248, 0.22)' : 'rgba(148, 163, 184, 0.11)';
+        ctx.strokeStyle = rad === 1.0 || rad === 2.0 ? `rgba(${C.sky}, 0.22)` : `rgba(${C.grid}, 0.11)`;
         ctx.lineWidth = 1;
         ctx.beginPath();
         let started = false;
@@ -3510,14 +3538,14 @@
         ctx.stroke();
         const lp = proj([rad, 0, 0]);
         if (lp) {
-          ctx.fillStyle = 'rgba(142, 160, 188, 0.55)';
+          ctx.fillStyle = `rgba(${C.muted}, 0.55)`;
           ctx.fillText(rad.toFixed(1) + 'm', lp.x + 3, lp.y - 2);
         }
       }
       // Subtle cardinal axes
-      drawSeg([-2.5, 0, 0], [2.5, 0, 0], 'rgba(239, 68, 68, 0.22)', 1);
-      drawSeg([0, -2.5, 0], [0, 2.5, 0], 'rgba(34, 197, 94, 0.22)', 1);
-      drawSeg([0, 0, -0.5], [0, 0, 2.0], 'rgba(56, 189, 248, 0.22)', 1);
+      drawSeg([-2.5, 0, 0], [2.5, 0, 0], `rgba(${C.red}, 0.22)`, 1);
+      drawSeg([0, -2.5, 0], [0, 2.5, 0], `rgba(${C.green}, 0.22)`, 1);
+      drawSeg([0, 0, -0.5], [0, 0, 2.0], `rgba(${C.sky}, 0.22)`, 1);
 
       const styleMode = $('selLidarStyle').value;
       const colorMode = $('selLidarColor').value;
@@ -3593,7 +3621,7 @@
         projPts.sort((a, b) => b.p.z - a.p.z);
 
         for (const item of projPts) {
-          const rgb = lidarPointRgb(item.pt, colorMode);
+          const rgb = lidarPointRgb(item.pt, colorMode).map(v => C.light ? Math.round(v * 0.8) : v);
           const sz = Math.max(1.6, Math.min(4.6, (focal * 0.012) / item.p.z));
           ctx.fillStyle = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, 0.92)`;
           ctx.beginPath();
@@ -3605,9 +3633,9 @@
       // 4. Sensor Origin Marker & Live Sweeping Laser Ray
       const p0 = proj([0, 0, 0]);
       if (p0) {
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = `rgb(${C.hi})`;
         ctx.beginPath(); ctx.arc(p0.x, p0.y, 4.5, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = '#38bdf8';
+        ctx.strokeStyle = `rgb(${C.sky})`;
         ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(p0.x, p0.y, 8, 0, Math.PI * 2); ctx.stroke();
       }
@@ -3617,22 +3645,22 @@
         const dir = mulMat3Vec(Rm, [0, 0, 1]);
         const dM = Math.max(0.06, Math.min(3.8, live.distMm / 1000));
         const tip = [dir[0] * dM, dir[1] * dM, dir[2] * dM];
-        const col = live.validRange ? (lidar.scanning ? 'rgba(34, 197, 94, 0.95)' : 'rgba(56, 189, 248, 0.85)') : 'rgba(245, 158, 11, 0.65)';
+        const col = live.validRange ? (lidar.scanning ? `rgba(${C.green}, 0.95)` : `rgba(${C.sky}, 0.85)`) : `rgba(${C.amber}, 0.65)`;
         drawSeg([0, 0, 0], tip, col, 2.0, live.validRange ? [] : [4, 4]);
         const ptTip = proj(tip);
         if (ptTip) {
-          ctx.fillStyle = live.validRange ? (lidar.scanning ? '#22c55e' : '#38bdf8') : '#f59e0b';
+          ctx.fillStyle = live.validRange ? (lidar.scanning ? `rgb(${C.green})` : `rgb(${C.sky})`) : `rgb(${C.amber})`;
           ctx.beginPath(); ctx.arc(ptTip.x, ptTip.y, 4.5, 0, Math.PI * 2); ctx.fill();
         }
       }
 
       // 5. Status Overlay inside LiDAR viewport
       ctx.font = '600 11.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      ctx.fillStyle = lidar.scanning ? '#22c55e' : '#8ea0bc';
+      ctx.fillStyle = lidar.scanning ? `rgb(${C.green})` : `rgb(${C.muted})`;
       ctx.fillText(lidar.scanning ? '● СКАНИРАНЕ АКТИВНО (върти сензора бавно)' : '○ На пауза — натисни „Старт LiDAR скан“', 12, 22);
 
       if (lidar.points.length === 0) {
-        ctx.fillStyle = 'rgba(142, 160, 188, 0.65)';
+        ctx.fillStyle = `rgba(${C.muted}, 0.65)`;
         ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('Свържи Fortivs-VBT-1, натисни „Старт LiDAR скан“ и насочвай сензора към бюрото, стените и тавана.', W * 0.5, H * 0.5);
@@ -4239,11 +4267,11 @@
         ctx.save();
         ctx.scale(dpr, dpr);
         const W = cssW, H = cssH, mid = H * 0.5;
-        ctx.fillStyle = '#070b12';
+        ctx.fillStyle = C.bgFlat;
         ctx.fillRect(0, 0, W, H);
 
         // Subtle center line & +/-50% grid
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        ctx.strokeStyle = `rgba(${C.grid}, 0.14)`;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(0, mid); ctx.lineTo(W, mid);
@@ -4255,7 +4283,7 @@
           const N = mic.wave.length;
           const start = mic.wavePos;
           const step = N / W;
-          ctx.strokeStyle = '#38bdf8';
+          ctx.strokeStyle = `rgb(${C.sky})`;
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           for (let x = 0; x < W; x++) {
@@ -4276,11 +4304,11 @@
           ctx.stroke();
 
           ctx.font = '600 11px ui-monospace, SFMono-Regular, Menlo, monospace';
-          ctx.fillStyle = '#22c55e';
+          ctx.fillStyle = `rgb(${C.green})`;
           ctx.fillText(`● НА ЖИВО (${mic.sr / 1000} kHz IMA-ADPCM)`, 10, 18);
         } else {
           ctx.font = '12px -apple-system, BlinkMacSystemFont, sans-serif';
-          ctx.fillStyle = 'rgba(142, 160, 188, 0.65)';
+          ctx.fillStyle = `rgba(${C.muted}, 0.65)`;
           ctx.textAlign = 'center';
           ctx.fillText(audioChar ? 'Натисни „Слушай микрофона“, за да пуснеш звука от XIAO.' : 'Свържи Fortivs-VBT (фърмуер v1.9+), за да слушаш вградения микрофон.', W * 0.5, mid + 4);
           ctx.textAlign = 'left';
@@ -4597,7 +4625,7 @@
       post(msg, transfer) { if (this.ready) this.frame.contentWindow.postMessage(msg, '*', transfer || []); }
     };
     function linkMsg() {
-      const name = isBleConnected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : usbLive ? 'USB, 5 Hz' : '';
+      const name = isBleConnected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : usbLive ? (usb.fast ? 'USB' : 'USB, 5 Hz') : '';
       return { vbt: 'link', on: liveOn(), name };
     }
     games.frame.addEventListener('load', () => {
@@ -4716,11 +4744,12 @@
     // through the lift, colour = zone of the mean velocity in IWF plate colours.
     // =========================================================================
     const ZONES = [
-      { hi: 0.5, c: '#d7263d', n: 'Максимална сила' },
-      { hi: 0.75, c: '#2e6bea', n: 'Ускоряваща сила' },
-      { hi: 1.0, c: '#f2c230', n: 'Сила-скорост' },
-      { hi: 1.3, c: '#2fa84f', n: 'Скорост-сила' },
-      { hi: 99, c: '#eef1f5', n: 'Скорост' }
+      // k = edge on the light screen, where a white or yellow plate would vanish
+      { hi: 0.5, c: '#d7263d', k: '#a8162b', n: 'Максимална сила' },
+      { hi: 0.75, c: '#2e6bea', k: '#1d4fbf', n: 'Ускоряваща сила' },
+      { hi: 1.0, c: '#f2c230', k: '#a67c00', n: 'Сила-скорост' },
+      { hi: 1.3, c: '#2fa84f', k: '#1d7a37', n: 'Скорост-сила' },
+      { hi: 99, c: '#eef1f5', k: '#7d889c', n: 'Скорост' }
     ];
     const zoneOf = v => ZONES.find(z => v < z.hi);
     const GOLDEN = Math.PI * (3 - Math.sqrt(5));
@@ -4847,8 +4876,8 @@
       const cx = w / 2, cy = h / 2, { R, r0, rad } = bloomGeom(w, h);
 
       const bg = ctx.createRadialGradient(cx, cy, r0, cx, cy, Math.max(w, h) * 0.72);
-      bg.addColorStop(0, '#121c2e');
-      bg.addColorStop(1, '#060a11');
+      bg.addColorStop(0, C.bg0);
+      bg.addColorStop(1, C.bg1);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
@@ -4864,14 +4893,14 @@
         ctx.beginPath();
         ctx.arc(cx, cy, b, 0, Math.PI * 2);
         ctx.setLineDash([2, 6]);
-        ctx.strokeStyle = z.c + '55';
+        ctx.strokeStyle = (C.light ? z.k : z.c) + '55';
         ctx.lineWidth = 1;
         ctx.stroke();
         ctx.setLineDash([]);
         lo = z.hi;
       }
       ctx.font = '500 11px Onest, system-ui, sans-serif';
-      ctx.fillStyle = 'rgba(165, 180, 205, 0.75)';
+      ctx.fillStyle = `rgba(${C.label}, 0.75)`;
       ctx.textAlign = 'left';
       for (const v of [0.5, 0.75, 1.0, 1.3]) ctx.fillText(v.toFixed(2), cx + 6, cy - rad(v) + 13);
       ctx.fillText('m/s', cx + 6, cy - R + 13);
@@ -4883,7 +4912,7 @@
         const g = t > 1.6 ? 1 : 1 - Math.exp(-5.5 * t) * Math.cos(9 * t);   // spring: overshoots, then settles
         const L = (rad(rep.peak) - r0) * g;
         const half = R * (0.05 + 0.09 * Math.min(1, rep.rom / 600)) * Math.min(1, g * 1.25);
-        const col = zoneOf(rep.mean).c, hot = i === bloom.hover, newest = i === n - 1;
+        const zn = zoneOf(rep.mean), col = zn.c, edge = C.light ? zn.k : col, hot = i === bloom.hover, newest = i === n - 1;
         ctx.save();
         ctx.translate(cx, cy);
         ctx.rotate(-Math.PI / 2 + i * GOLDEN);
@@ -4892,16 +4921,16 @@
         grad.addColorStop(0, col + '1a');
         grad.addColorStop(1, col + (hot ? 'ff' : newest ? 'e0' : 'a8'));
         ctx.fillStyle = grad;
-        ctx.shadowColor = col;
-        ctx.shadowBlur = hot || newest ? 24 : 8;
+        ctx.shadowColor = C.light ? edge + '66' : col;
+        ctx.shadowBlur = hot || newest ? (C.light ? 14 : 24) : (C.light ? 4 : 8);
         ctx.fill();
         ctx.shadowBlur = 0;
-        ctx.strokeStyle = hot ? '#ffffff' : col;
+        ctx.strokeStyle = hot ? `rgb(${C.hi})` : edge;
         ctx.lineWidth = hot ? 2 : 1.1;
         ctx.stroke();
         ctx.beginPath();
         ctx.arc(r0 + L, 0, hot ? 4 : 2.4, 0, Math.PI * 2);
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = C.light ? edge : '#fff';
         ctx.fill();
         ctx.restore();
       });
@@ -4915,10 +4944,10 @@
         ctx.translate(cx, cy);
         ctx.rotate(-Math.PI / 2 + n * GOLDEN);
         petalPath(ctx, r0, rad(peak) - r0, R * 0.1, resample(c.pts, dur, peak));
-        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.fillStyle = `rgba(${C.hi}, 0.12)`;
         ctx.fill();
         ctx.setLineDash([4, 4]);
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.strokeStyle = `rgba(${C.hi}, 0.85)`;
         ctx.lineWidth = 1.4;
         ctx.stroke();
         ctx.restore();
@@ -4928,28 +4957,28 @@
       const last = bloom.reps[n - 1];
       const loss = bloom.lossPct(), lossHot = loss != null && loss >= Number($('bmStop').value);
       const cg = ctx.createRadialGradient(cx - r0 * 0.35, cy - r0 * 0.35, 2, cx, cy, r0);
-      cg.addColorStop(0, '#22304b');
-      cg.addColorStop(1, '#0a101b');
+      cg.addColorStop(0, C.core0);
+      cg.addColorStop(1, C.core1);
       ctx.beginPath();
       ctx.arc(cx, cy, r0 * 0.9, 0, Math.PI * 2);
       ctx.fillStyle = cg;
       ctx.fill();
-      ctx.strokeStyle = lossHot ? '#ff5d6e' : 'rgba(130, 160, 210, 0.4)';
+      ctx.strokeStyle = lossHot ? `rgb(${C.pink})` : `rgba(${C.line}, 0.4)`;
       ctx.lineWidth = lossHot ? 2.5 : 1;
       ctx.stroke();
       const lifting = !!bloom.cur;
       const big = lifting ? Math.max(0, bloom.vNow).toFixed(2) : last ? last.mean.toFixed(2) : '—';
       ctx.textAlign = 'center';
-      ctx.fillStyle = lifting ? '#8fb3ff' : '#ffffff';
+      ctx.fillStyle = lifting ? `rgb(${C.blue2})` : `rgb(${C.hi})`;
       ctx.font = `600 ${Math.round(r0 * 0.4)}px Unbounded, Onest, sans-serif`;
       ctx.fillText(big, cx, cy + r0 * 0.1);
       ctx.font = `500 ${Math.max(10, Math.round(r0 * 0.16))}px Onest, system-ui, sans-serif`;
-      ctx.fillStyle = 'rgba(175, 190, 215, 0.9)';
+      ctx.fillStyle = `rgba(${C.label}, 0.9)`;
       ctx.fillText(lifting ? 'm/s сега' : last ? 'm/s средна' : 'чакам', cx, cy + r0 * 0.4);
 
       if (!liveOn()) {
         ctx.font = '500 12px Onest, system-ui, sans-serif';
-        ctx.fillStyle = 'rgba(165, 180, 205, 0.7)';
+        ctx.fillStyle = `rgba(${C.label}, 0.7)`;
         ctx.fillText('Демо серия. Свържи сензора за истинска.', cx, h - 16);
       }
     }
@@ -4983,12 +5012,14 @@
     // USB (Web Serial): the firmware's bench console at 115200 baud.
     // It prints a status banner when the port opens (DTR), a telemetry line
     // every 200 ms ("seq=… dist=…mm …") and tagged log lines ("[KWS] …"), and
-    // takes one-letter commands: T D F P M B R S W.
+    // takes one-letter commands: T D F P M B R S W. From v2.4 'U' makes the
+    // telemetry line come for every sample (up to 50 Hz, ending in t=<device ms>);
+    // the page asks for it as soon as the banner names a firmware that has it.
     // =========================================================================
     const USB_FILTERS = [{ usbVendorId: 0x2886 }, { usbVendorId: 0x239A }];   // Seeed, Adafruit (XIAO nRF52840 cores)
     const usb = {
       port: null, reader: null, piped: null, buf: '', seq: 0, lastTag: 'LOG',
-      lastTele: 0, teleTimes: [], bannerUntil: 0,
+      lastTele: 0, teleTimes: [], bannerUntil: 0, fast: false, fwFast: false, lastLink: 0,
       text: [], pending: [], flushQ: false, tags: new Set(), off: new Set(),
       history: [], hIdx: 0, qHist: [], lostHist: [], cal: [], calPeak: null,
       pp: new Map()
@@ -5043,6 +5074,7 @@
         return;
       }
       usb.port = port;
+      usb.fwFast = false;
       // The firmware only talks (and only runs the laser) while DTR is up
       await port.setSignals({ dataTerminalReady: true, requestToSend: true }).catch(() => {});
       const info = port.getInfo();
@@ -5116,6 +5148,9 @@
         $('ppFw').className = 'pill ok';
         usb.pp.clear();
         usb.bannerUntil = performance.now() + 2500;
+        const [maj, min] = fw[1].slice(1).split('.').map(Number);
+        usb.fwFast = maj > 2 || (maj === 2 && min >= 4);
+        if (usb.fwFast) usbSend('U');   // every sample, not 5 Hz; harmless if already on
       }
       if (performance.now() < usb.bannerUntil) passportLine(line);
 
@@ -5157,7 +5192,43 @@
       $('usbTeleHz').textContent = usb.teleTimes.length;
       if ($('usbShowTele').checked) consoleAdd(line, 'TELE', 'tele');
 
-      // the Bluetooth link as the device sees it
+      // v2.4 fast mode: a line for every sample, with the device's seq and clock (t=)
+      const fast = o.t !== undefined;
+
+      // the Bluetooth link as the device sees it, 5 times a second even in fast mode (the sparkline is 30 s)
+      if (!fast || now - usb.lastLink >= 190) { usb.lastLink = now; usbLink(o); }
+      usb.lastTele = now;
+      if (!usbLive || fast !== usb.fast) {   // a new stream or a new clock: start the filters over
+        if (!usbLive && !isBleConnected) toast('Таблото върви по USB, ' + (fast || usb.fwFast ? 'всяка проба' : '5 проби в секунда'));
+        usbLive = true;
+        usb.fast = fast;
+        sim.usingPointer = false;
+        lastSeq16 = null; droppedCount = 0; gapState = null; hzWindow = [];
+        kf.init = false; kf.lastTsMs = null; traceHistory.length = 0;
+        if (!isBleConnected) bloom.reset();   // the tempo tunnel's clock changes too
+        refreshSource();
+      }
+      if (isBleConnected || !o.quat || o.dist === undefined) return;   // Bluetooth has the 50 Hz stream
+
+      // Rebuild the 20-byte Bluetooth packet so every view reads USB the same way
+      const dist = parseInt(o.dist, 10), st = parseInt(o.st, 10) || 0;
+      const i16 = x => Math.max(-32768, Math.min(32767, Math.round(x)));
+      const dv = new DataView(new ArrayBuffer(20));
+      dv.setUint16(0, (fast ? parseInt(o.seq, 10) : usb.seq++) & 0xffff, true);
+      dv.setUint32(2, (fast ? Number(o.t) : Math.round(now)) >>> 0, true);
+      dv.setUint16(6, Math.min(65535, Math.max(0, dist)), true);
+      dv.setInt16(8, i16(parseInt(o.linAz, 10) || 0), true);
+      dv.setInt16(10, i16(o.quat[0] * 32767), true);
+      dv.setInt16(12, i16(o.quat[1] * 32767), true);
+      dv.setInt16(14, i16(o.quat[2] * 32767), true);
+      dv.setUint8(16, Math.min(255, Math.round((parseFloat(o.sig) || 0) * 4)));
+      dv.setUint8(17, st);
+      const valid = st === 0 && dist !== 65535;
+      dv.setUint8(18, 0x03 | (valid ? 0x04 : 0) | (({ S: 0, M: 1, L: 2 })[o.m] ?? 0) << 4 | (o.chg === '1' ? 0x80 : 0));
+      dv.setUint8(19, parseInt(o.roi, 10) || 8);
+      onSample({ target: { value: dv } });
+    }
+    function usbLink(o) {
       $('lkState').textContent = o.ble === 'ON' ? 'свързан' : 'реклама';
       $('lkCi').textContent = o.ci ? o.ci + ' ms' : '—';
       $('lkSup').textContent = o.sup ? o.sup + ' ms' : '—';
@@ -5170,35 +5241,6 @@
       usb.lostHist.push(Number(o.lost) || 0);
       if (usb.qHist.length > 150) { usb.qHist.shift(); usb.lostHist.shift(); }
       drawSpark();
-
-      usb.lastTele = now;
-      if (!usbLive) {
-        usbLive = true;
-        sim.usingPointer = false;
-        lastSeq16 = null; droppedCount = 0; gapState = null; hzWindow = [];
-        kf.init = false; kf.lastTsMs = null; traceHistory.length = 0;
-        refreshSource();
-        if (!isBleConnected) toast('Таблото върви по USB, 5 проби в секунда');
-      }
-      if (isBleConnected || !o.quat || o.dist === undefined) return;   // Bluetooth has the 50 Hz stream
-
-      // Rebuild the 20-byte Bluetooth packet so every view reads USB the same way
-      const dist = parseInt(o.dist, 10), st = parseInt(o.st, 10) || 0;
-      const i16 = x => Math.max(-32768, Math.min(32767, Math.round(x)));
-      const dv = new DataView(new ArrayBuffer(20));
-      dv.setUint16(0, usb.seq++ & 0xffff, true);
-      dv.setUint32(2, Math.round(now) >>> 0, true);
-      dv.setUint16(6, Math.min(65535, Math.max(0, dist)), true);
-      dv.setInt16(8, i16(parseInt(o.linAz, 10) || 0), true);
-      dv.setInt16(10, i16(o.quat[0] * 32767), true);
-      dv.setInt16(12, i16(o.quat[1] * 32767), true);
-      dv.setInt16(14, i16(o.quat[2] * 32767), true);
-      dv.setUint8(16, Math.min(255, Math.round((parseFloat(o.sig) || 0) * 4)));
-      dv.setUint8(17, st);
-      const valid = st === 0 && dist !== 65535;
-      dv.setUint8(18, 0x03 | (valid ? 0x04 : 0) | (({ S: 0, M: 1, L: 2 })[o.m] ?? 0) << 4 | (o.chg === '1' ? 0x80 : 0));
-      dv.setUint8(19, parseInt(o.roi, 10) || 8);
-      onSample({ target: { value: dv } });
     }
     setInterval(() => {   // telemetry stopped (laser missing, port closed): back to the demo
       if (usbLive && performance.now() - usb.lastTele > 1500) { usbLive = false; refreshSource(); }
@@ -5375,7 +5417,7 @@
       const q = usb.qHist, pad = 8;
       ctx.font = '500 11px Onest, system-ui, sans-serif';
       if (q.length < 2) {
-        ctx.fillStyle = 'rgba(150, 165, 190, 0.7)';
+        ctx.fillStyle = `rgba(${C.label}, 0.7)`;
         ctx.textAlign = 'center';
         ctx.fillText('Опашката на изпращане ще се рисува тук', w / 2, h / 2 + 4);
         return;
@@ -5385,18 +5427,18 @@
       ctx.beginPath();
       q.forEach((v, i) => i ? ctx.lineTo(x(i), y(v)) : ctx.moveTo(x(i), y(v)));
       const fillG = ctx.createLinearGradient(0, 0, 0, h);
-      fillG.addColorStop(0, 'rgba(91, 140, 255, 0.35)');
-      fillG.addColorStop(1, 'rgba(91, 140, 255, 0)');
-      ctx.strokeStyle = '#7aa3ff';
+      fillG.addColorStop(0, `rgba(${C.blue}, 0.35)`);
+      fillG.addColorStop(1, `rgba(${C.blue}, 0)`);
+      ctx.strokeStyle = `rgb(${C.blue2})`;
       ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.lineTo(x(q.length - 1), h - pad);
       ctx.lineTo(x(0), h - pad);
       ctx.fillStyle = fillG;
       ctx.fill();
-      ctx.fillStyle = '#ff5d6e';   // red ticks where samples were lost
+      ctx.fillStyle = `rgb(${C.pink})`;   // red ticks where samples were lost
       for (let i = 1; i < usb.lostHist.length; i++) if (usb.lostHist[i] > usb.lostHist[i - 1]) ctx.fillRect(x(i) - 1, pad, 2, h - 2 * pad);
-      ctx.fillStyle = 'rgba(170, 185, 210, 0.8)';
+      ctx.fillStyle = `rgba(${C.label}, 0.8)`;
       ctx.textAlign = 'right';
       ctx.fillText(`опашка, макс. ${max}`, w - pad, 14);
     }
@@ -5409,14 +5451,14 @@
       ctx.font = '500 11px Onest, system-ui, sans-serif';
       ctx.textAlign = 'center';
       for (let f = 3800; f <= 4400; f += 100) {
-        ctx.strokeStyle = 'rgba(120, 140, 175, 0.18)';
+        ctx.strokeStyle = `rgba(${C.line}, 0.18)`;
         ctx.beginPath(); ctx.moveTo(x(f), T - 8); ctx.lineTo(x(f), h - B); ctx.stroke();
-        ctx.fillStyle = 'rgba(160, 175, 200, 0.75)';
+        ctx.fillStyle = `rgba(${C.label}, 0.75)`;
         ctx.fillText(String(f), x(f), h - 9);
       }
       const pts = usb.cal;
       if (!pts.length) {
-        ctx.fillStyle = 'rgba(165, 180, 205, 0.8)';
+        ctx.fillStyle = `rgba(${C.label}, 0.8)`;
         ctx.fillText('Задръж R в „Команди“, за да измериш', w / 2, (h - B) / 2 + 8);
         $('usbCalInfo').textContent = 'Още няма измерване.';
         return;
@@ -5427,17 +5469,17 @@
         const bh = p.rms / max * (h - T - B);
         const isPeak = usb.calPeak != null && Math.abs(p.f - usb.calPeak) < 13;
         const g = ctx.createLinearGradient(0, h - B - bh, 0, h - B);
-        g.addColorStop(0, isPeak ? '#ffd166' : '#7aa3ff');
-        g.addColorStop(1, isPeak ? 'rgba(243, 168, 64, 0.25)' : 'rgba(91, 140, 255, 0.15)');
+        g.addColorStop(0, isPeak ? `rgb(${C.gold})` : `rgb(${C.blue2})`);
+        g.addColorStop(1, isPeak ? `rgba(${C.orange}, 0.25)` : `rgba(${C.blue}, 0.15)`);
         ctx.fillStyle = g;
-        if (isPeak) { ctx.shadowColor = '#f3a840'; ctx.shadowBlur = 18; }
+        if (isPeak) { ctx.shadowColor = `rgb(${C.orange})`; ctx.shadowBlur = 18; }
         ctx.beginPath();
         ctx.roundRect(x(p.f) - bw / 2, h - B - bh, bw, bh, [4, 4, 0, 0]);
         ctx.fill();
         ctx.shadowBlur = 0;
       }
       if (usb.calPeak != null) {
-        ctx.fillStyle = '#ffd166';
+        ctx.fillStyle = `rgb(${C.gold})`;
         ctx.font = '600 12px Unbounded, Onest, sans-serif';
         ctx.fillText(usb.calPeak + ' Hz', Math.min(w - 50, Math.max(50, x(usb.calPeak))), 16);
         $('usbCalInfo').textContent = `Най-силно при ${usb.calPeak} Hz, измерено с микрофона на сензора в ${pts.length} стъпки.`;

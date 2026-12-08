@@ -4,7 +4,18 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Fortivs-VBT-1 — 3D игри</title>
-  <script>if (window.parent !== window) document.documentElement.classList.add('embed');</script>
+  <script>
+    // embedded in index.html: follow the page's light/dark theme (same origin, so read it directly)
+    if (window.parent !== window) {
+      const h = document.documentElement;
+      h.classList.add('embed');
+      try {
+        const p = parent.document.documentElement, sync = () => h.classList.toggle('light', p.dataset.theme !== 'dark');
+        sync();
+        new MutationObserver(sync).observe(p, { attributes: true, attributeFilter: ['data-theme'] });
+      } catch (_) {}
+    }
+  </script>
   <script type="importmap">
     { "imports": {
       "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -90,8 +101,33 @@
       padding: 6px 8px; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
     input[type="checkbox"] { accent-color: var(--accent); }
     /* embedded in index.html: the page above has the header, the connection and the battery */
+    .embed { color-scheme: dark; }   /* must match the host, or the browser paints the frame white */
+    .embed.light { color-scheme: light; }
     .embed body { padding: 14px; background: transparent; }
     .embed header, .embed #unsupportedBanner, .embed #pBatt { display: none !important; }
+    /* light theme of the host page: milled-aluminium cards; the 3D stage stays a dark screen */
+    .light {
+      --bg: #e2e6ed; --card: #e2e6ed; --border: transparent; --text: #192131; --muted: #56617a;
+      --accent: #0284c7; --green: #15803d; --amber: #b45309; --red: #c62239;
+      --hi: #ffffff; --lo: #b3bccb;
+    }
+    .light .btn { box-shadow: 4px 4px 9px var(--lo), -4px -4px 9px var(--hi); }
+    .light .btn:active:not(:disabled) { box-shadow: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi); }
+    .light .btn-primary { color: #fff; }
+    .light .pill { background: var(--bg); box-shadow: inset 2px 2px 5px var(--lo), inset -2px -2px 5px var(--hi); }
+    .light .pill.ok { background: rgba(21,128,61,.1); }
+    .light .pill.warn { background: rgba(180,83,9,.1); }
+    .light .gcard { background: linear-gradient(145deg, #eef1f5, #dbe0e8); border-color: transparent;
+      box-shadow: 6px 6px 14px var(--lo), -6px -6px 14px var(--hi); transition: box-shadow .2s, transform .2s; }
+    .light .gcard:hover { border-color: transparent; box-shadow: 9px 9px 20px var(--lo), -9px -9px 20px var(--hi); }
+    .light .gcard:active { transform: none; box-shadow: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi); }
+    .light .card { box-shadow: 4px 4px 10px var(--lo), -4px -4px 10px var(--hi); }
+    .light input[type="number"] { background: #edf0f5; box-shadow: inset 2px 2px 5px var(--lo), inset -2px -2px 5px var(--hi); }
+    .light #stage { --text: #eef2f9; --muted: #8ea0bc; --card: #131a26; --border: #232f44; --accent: #38bdf8;
+      --green: #22c55e; --amber: #f59e0b; --red: #ef4444; color: var(--text); }
+    .embed.light body { background: var(--bg); }
+    .light #stage .btn { box-shadow: none; }
+    .light #stage .btn-primary { color: #06131f; }
   </style>
 </head>
 <body>
