@@ -802,7 +802,7 @@
         <div class="page-head">
           <div>
             <h2>Темпо тунел</h2>
-            <p>Дръж светещото топче вътре в тунела. Без сензор го движиш с мишката или пръста.</p>
+            <p>Дръж светещото топче вътре в тунела. Тунелът те следва: стигнеш ли края по-рано, продължава оттам; закъснееш ли, те чака. Паузите са строги, а бързото вдигане е винаги наред. Без сензор движиш топчето с мишката или пръста.</p>
           </div>
           <div class="controls">
             <button id="btnSimToggle" class="btn btn-primary">Старт темпо</button>
@@ -830,7 +830,7 @@
             <div><div class="lbl">Фаза</div><div id="simPhase" class="sim-stat-val" style="color: var(--accent);">Готов</div></div>
             <div class="sim-coach"><div class="lbl">Темпо коуч</div><div id="simCoach" class="sim-stat-val" style="color: var(--muted);">Изчаква</div><div id="simCoachWhy" class="mono" style="font-size: 12px;">Съди по цели повторения, не по миг.</div></div>
             <div><div class="lbl">Повторения (лазер)</div><div id="simReps" class="sim-stat-val">0</div><div id="simLastRom" class="mono" style="font-size: 12px;">Среда: не е мината</div></div>
-            <div><div class="lbl">В тунела</div><div id="simAcc" class="sim-stat-val">—</div></div>
+            <div title="Фазите от повторенията, направени в темпо, от всички засечени"><div class="lbl">Фази в темпо</div><div id="simAcc" class="sim-stat-val">—</div></div>
             <div><div class="lbl">Калибриран ход</div><div id="simRangeLbl" class="sim-stat-val">150–650 mm</div></div>
           </div>
           <div class="screen"><canvas id="tunnelCanvas" width="880" height="280"></canvas></div>
@@ -2390,7 +2390,8 @@
       bottomMm: 150,
       topMm: 650,
       tolerance: 0.24,
-      inZoneTime: 0,
+      phaseOk: 0,      // phases on the tempo this set
+      phaseAll: 0,     // phases timed this set
       totalTime: 0,
       completedReps: 0,
       lastPhaseKey: null,
@@ -2401,6 +2402,11 @@
       usingPointer: false,
       prevUserY: null,
       userVelNorm: 0,
+      tempoT: 0,                           // the tempo's own clock: where in the rep cycle it stands
+      ath: { dir: 0, ext: null, at: null, y: null, v: 0 }, // the athlete: going up/down, furthest point since the turn, the end last reached, height, speed
+      blend: null,                         // after a jump: { old: (d, now) => y, t: when (screen s) }, the old plan dissolving into the new
+      shown: [],                           // the corridor's centre as drawn, for the stretch behind the playhead
+      waiting: null,                       // 'bot' | 'top': the tempo waits there for the athlete
       coachTrack: { st: null, t: 0, first: true, cur: {} },
       coachReps: [],     // last few reps, as full-phase seconds { E, B, C, T }
       coachKey: '',
@@ -2560,9 +2566,15 @@
       }
     }
 
+    // How far off a phase may be, s. A lift of 1 s or less means "at least this fast" (VBT wants full
+    // intent), so faster is never wrong there; a slower prescribed lift (2 s and up) is held both ways.
+    const FAST_CON = 1;
+    const coachLimit = (k, tp) => (k === 'E' || k === 'C') ? Math.max(0.35, tp[k] * 0.2) : 0.4;
+    const phaseOk = (k, v, tp) => v == null || (k === 'C' && tp.C <= FAST_CON ? v <= tp.C + coachLimit(k, tp) : Math.abs(v - tp[k]) <= coachLimit(k, tp));
+
     function coachRep(raw) {
       const tp = getTempoParams(), key = [tp.E, tp.B, tp.C, tp.T].join('-');
-      if (key !== sim.coachKey) { sim.coachKey = key; sim.coachReps = []; }
+      if (key !== sim.coachKey) { sim.coachKey = key; sim.coachReps = []; sim.phaseOk = 0; sim.phaseAll = 0; }
       const span = 1 - EDGE_IN - EDGE_OUT;   // both ramps are timed from 25% to 80% of their travel
       const ecc = raw.ecc / span, con = raw.con / span;
       sim.coachReps.push({
@@ -2571,6 +2583,12 @@
         T: raw.top == null ? null : Math.max(0, raw.top - EDGE_IN * con - EDGE_OUT * ecc)
       });
       if (sim.coachReps.length > COACH_WINDOW) sim.coachReps.shift();
+      // the set's score: phases done on the tempo, out of all phases timed
+      const r = sim.coachReps[sim.coachReps.length - 1];
+      for (const k of ['E', 'B', 'C', 'T']) if (r[k] != null) { sim.phaseAll++; if (phaseOk(k, r[k], tp)) sim.phaseOk++; }
+      const q = sim.phaseOk / sim.phaseAll;
+      $('simAcc').textContent = sim.phaseOk + '/' + sim.phaseAll;
+      $('simAcc').style.color = q >= 0.8 ? 'var(--green)' : (q >= 0.55 ? 'var(--amber)' : 'var(--red)');
       coachJudge(tp);
     }
 
@@ -2578,13 +2596,13 @@
     function coachJudge(tp) {
       const reps = sim.coachReps, n = reps.length;
       if (n < 2) return coachShow('Гледам', 'Още едно повторение и ще ти кажа как вървят.', 'var(--muted)');
-      const limit = k => (k === 'E' || k === 'C') ? Math.max(0.35, tp[k] * 0.2) : 0.4;
+      const limit = k => coachLimit(k, tp);
       let worst = null;
       for (const ph of COACH_PHASES) {
         const vals = reps.map(r => r[ph.k]).filter(v => v != null);
         if (vals.length < 2) continue;
         const target = tp[ph.k], lim = limit(ph.k);
-        const fast = vals.every(v => v < target - lim), slow = vals.every(v => v > target + lim);
+        const fast = !(ph.k === 'C' && tp.C <= FAST_CON) && vals.every(v => v < target - lim), slow = vals.every(v => v > target + lim);
         if (!fast && !slow) continue;
         const mean = vals.reduce((a, v) => a + v, 0) / vals.length;
         const score = Math.abs(mean - target) / Math.max(0.8, target);
@@ -2593,7 +2611,7 @@
       if (!worst) {
         const was = sim.coachLast;
         sim.coachLast = '';
-        const ok = r => COACH_PHASES.every(ph => r[ph.k] == null || Math.abs(r[ph.k] - tp[ph.k]) <= limit(ph.k));
+        const ok = r => COACH_PHASES.every(ph => phaseOk(ph.k, r[ph.k], tp));
         let streak = 0;
         while (streak < n && ok(reps[n - 1 - streak])) streak++;
         if (streak >= 2) return coachShow('Темпото е точно', `Последните ${streak} повторения са в ритъм. Продължавай така.`, 'var(--green)');
@@ -2669,6 +2687,88 @@
       return { y: 1.0, vel: 0, phaseKey: 'TOP', phaseLabel: 'Пауза горе ⏸', secInPhase: u - E - B - C, phaseDur: T };
     }
 
+    // The tempo follows the athlete (owner, 2026-12-08): nobody should stand at the bottom waiting for
+    // a line to catch up. Inside a phase the tempo runs at the set pace, so you see how fast to move;
+    // the ends of a phase are where YOU are. Early at an end: the tempo skips ahead to it. Late: it
+    // waits — never more than a tunnel's width (× FOLLOW_LEAD) ahead of you, so standing still it
+    // starts the move and stops just past the wall in front of you, instead of running off to the
+    // other end. Leaving an end, the next ramp starts at your height. A jump never shows as one:
+    // the whole drawn tempo, ahead of you too, dissolves from the old plan into the new over
+    // FOLLOW_EASE (smoothstep, so position and slope stay continuous at both ends).
+    // ponytail: at an end = past 15%/85% and slower than 25% of the range a second; a turn 6% back
+    // from the furthest point. Tune on the bar.
+    const FOLLOW_LO = 0.15, FOLLOW_HI = 0.85, FOLLOW_STILL = 0.25, FOLLOW_TURN = 0.06, FOLLOW_EASE = 0.5, FOLLOW_LEAD = 1.3;
+    const blendW = nowT => { const s = Math.min(1, (nowT - sim.blend.t) / FOLLOW_EASE); return s * s * (3 - 2 * s); };
+
+    // the corridor's centre d seconds from now (screen s): the plan, or a blend while a jump settles
+    function tempoShown(d, tp, nowT) {
+      const y = evalTempoAt(sim.tempoT + d, tp).y;
+      if (!sim.blend) return y;
+      if (nowT - sim.blend.t >= FOLLOW_EASE) { sim.blend = null; return y; }
+      const w = blendW(nowT);
+      return sim.blend.old(d, nowT) * (1 - w) + y * w;
+    }
+
+    function followAthlete(y, dt, tp, nowT) {
+      const a = sim.ath, P = tp.period;
+      const BOT = tp.E, CON = tp.E + tp.B, TOP = tp.E + tp.B + tp.C;
+      // which way the bar goes: a turn is FOLLOW_TURN back from the furthest point; leaving an end counts as having reached it
+      let turn = 0, arrive = null;
+      if (a.y != null && dt > 0) a.v += Math.min(1, dt / 0.12) * ((y - a.y) / dt - a.v);
+      a.y = y;
+      if (a.ext == null) a.ext = y;
+      if (a.dir < 0 ? y < a.ext : a.dir > 0 && y > a.ext) a.ext = y;
+      else if (a.dir <= 0 && y > a.ext + FOLLOW_TURN) { turn = a.dir = 1; a.ext = y; a.at = 'bot'; }
+      else if (a.dir >= 0 && y < a.ext - FOLLOW_TURN) { turn = a.dir = -1; a.ext = y; a.at = 'top'; }
+      // arrived = near the end and stopped there; still moving past 15% is still the lowering
+      const still = Math.abs(a.v) < FOLLOW_STILL;
+      if (y <= FOLLOW_LO && still && a.at !== 'bot') arrive = a.at = 'bot';
+      else if (y >= FOLLOW_HI && still && a.at !== 'top') arrive = a.at = 'top';
+
+      const T0 = sim.tempoT, u0 = T0 - P * Math.floor(T0 / P), base0 = T0 - u0;
+      let T = T0 + dt;
+      const u = T - P * Math.floor(T / P);
+      // in the tunnel's inner half the clock is left alone, so a rep on the tempo never sets it wobbling
+      const near = Math.abs(evalTempoAt(T, tp).y - y) <= sim.tolerance / 2;
+      let to = null;   // where in the cycle the tempo belongs now
+      // The clock follows you, the tempo's lengths do not: a pause cut short stays on the screen.
+      if (turn > 0) {
+        if (u < BOT) to = tp.B > 0 ? BOT : CON + rampShare(y) * tp.C;   // bounced off the bottom: the pause you skipped is shown
+        else if (u >= CON && !near) to = CON + rampShare(y) * tp.C;      // off the bottom late: the lift starts at your height
+      } else if (turn < 0) {
+        if (u >= CON && u < TOP) to = tp.T > 0 ? TOP : rampShare(1 - y) * tp.E;   // turned short of the top pause
+        else if (u < CON && !near) to = rampShare(1 - y) * tp.E;        // off the top late: so does the lowering
+      }
+      else if (arrive === 'bot' && u < BOT) to = BOT;          // down early: the bottom pause starts now
+      else if (arrive === 'top' && u >= CON && u < TOP) to = TOP;   // up early: the top pause starts now
+      sim.waiting = null;
+      if (to != null) {
+        // what is drawn now goes on as it was and fades out: the plan it was on, under any blend still settling
+        const Tb = T, t0 = nowT, prev = sim.blend;
+        const plain = (d, now) => evalTempoAt(Tb + (now - t0) + d, tp).y;
+        const old = prev ? (d, now) => {
+          const s = Math.min(1, (now - prev.t) / FOLLOW_EASE), w = s * s * (3 - 2 * s);
+          return w >= 1 ? plain(d, now) : prev.old(d, now) * (1 - w) + plain(d, now) * w;
+        } : plain;
+        T = to + P * Math.round((T - to) / P);   // the nearest such moment, ahead or behind
+        if (T < 0) T += P;
+        sim.blend = { old, t: t0 };
+      } else if (u0 < BOT && T >= base0 + BOT && a.at !== 'bot') {
+        T = base0 + BOT - 1e-6;   // the lowering is over, you are not down yet: wait at the bottom
+        sim.waiting = 'bot';
+      } else if (u0 >= CON && u0 < TOP && T >= base0 + TOP && a.at !== 'top') {
+        T = base0 + TOP - 1e-6;
+        sim.waiting = 'top';
+      }
+      if (to == null) {
+        // no further ahead than the lead: past it the tempo stands (never steps back; only a turn moves it back)
+        const lead = sim.tolerance * FOLLOW_LEAD, v = T - P * Math.floor(T / P), base = T - v, ty = evalTempoAt(T, tp).y;
+        if (v < BOT && y - ty > lead) { T = Math.max(T0, base + rampShare(1 - (y - lead)) * tp.E); sim.waiting = 'ecc'; }
+        else if (v >= CON && v < TOP && ty - y > lead) { T = Math.max(T0, base + CON + rampShare(y + lead) * tp.C); sim.waiting = 'con'; }
+      }
+      sim.tempoT = T;
+    }
+
     function getUserNormY() {
       if (!liveOn() || sim.usingPointer) return sim.pointerYNorm;
       const span = Math.max(40, Math.abs(sim.topMm - sim.bottomMm));
@@ -2684,13 +2784,20 @@
 
     function resetSimScore() {
       sim.elapsedSec = 0;
-      sim.inZoneTime = 0;
+      sim.tempoT = 0;
+      sim.ath = { dir: 0, ext: null, at: null, y: null, v: 0 };
+      sim.blend = null;
+      sim.shown = [];
+      sim.waiting = null;
+      sim.phaseOk = 0;
+      sim.phaseAll = 0;
       sim.totalTime = 0;
       sim.lastPhaseKey = null;
       sim.lastBeatSec = -1;
       sim.trail = [];
       resetRepTracker();
       $('simAcc').textContent = '—';
+      $('simAcc').style.color = '';
       resetCoach();
       $('simPhase').textContent = sim.running ? 'Старт' : 'Готов';
     }
@@ -2711,9 +2818,18 @@
 
       if (sim.running) sim.elapsedSec += dt;
 
-      const nowT = sim.elapsedSec;
-      const curTarget = evalTempoAt(nowT, tp);
+      const nowT = sim.elapsedSec;   // screen time: the trail, the grid and the reps scroll with it
       const userY = getUserNormY();
+      if (sim.running) {
+        if (liveOn() || sim.usingPointer) followAthlete(userY, dt, tp, nowT);
+        else { sim.tempoT += dt; sim.waiting = null; }   // nobody to follow: a plain metronome
+      }
+      const curTarget = evalTempoAt(sim.tempoT, tp);
+      const curY = tempoShown(0, tp, nowT);
+      if (sim.running) {
+        sim.shown.push({ t: nowT, y: curY });
+        while (nowT - sim.shown[0].t > 2.5) sim.shown.shift();
+      }
 
       // Smoothed normalized user velocity (1/sec)
       if (sim.prevUserY !== null && dt > 0.001) {
@@ -2727,15 +2843,14 @@
         updateRealRepDetector(userY, nowMs, nowT);
       }
 
-      const diff = userY - curTarget.y;
+      const diff = userY - curY;
       const absDiff = Math.abs(diff);
       const tol = sim.tolerance;
-      const inZone = absDiff <= tol;
+      const inZone = absDiff <= tol || (curTarget.phaseKey === 'CON' && tp.C <= FAST_CON && diff > 0);   // ahead on a quick lift: fine
       const nearZone = !inZone && absDiff <= tol * 1.65;
 
       if (sim.running) {
         sim.totalTime += dt;
-        if (inZone) sim.inZoneTime += dt;
 
         if (curTarget.phaseKey !== sim.lastPhaseKey) {
           sim.lastPhaseKey = curTarget.phaseKey;
@@ -2756,13 +2871,10 @@
         sim.trail.push({ t: nowT, y: userY, inZone, nearZone });
         while (sim.trail.length && nowT - sim.trail[0].t > 3.0) sim.trail.shift();
 
-        const accPct = sim.totalTime > 0.1 ? Math.round((sim.inZoneTime / sim.totalTime) * 100) : 100;
         const remain = Math.max(0, curTarget.phaseDur - curTarget.secInPhase).toFixed(1);
-        $('simPhase').textContent = curTarget.phaseLabel + ' ' + remain + ' s';
+        $('simPhase').textContent = { bot: 'Чакам те долу', top: 'Чакам те горе', ecc: 'Надолу ↓ · чакам те', con: 'Нагоре ↑ · чакам те' }[sim.waiting] || curTarget.phaseLabel + ' ' + remain + ' s';
         $('simPhase').style.color = curTarget.phaseKey === 'CON' ? 'var(--green)'
           : (curTarget.phaseKey === 'BOT' ? 'var(--amber)' : 'var(--accent)');
-        $('simAcc').textContent = accPct + '%';
-        $('simAcc').style.color = accPct >= 80 ? 'var(--green)' : (accPct >= 55 ? 'var(--amber)' : 'var(--red)');
       }
 
       // ---- render: a groove milled into the screen, a glossy bead riding in it ----
@@ -2830,9 +2942,16 @@
         engrave(x, padTop - 8, x, H - padBot + 8, s % Math.round(tp.period || 1) === 0 ? 0.5 : 0.2, true);
       }
 
-      // the corridor as one path; it runs past both edges so the walls never show an end
+      // the corridor as one path; it runs past both edges so the walls never show an end.
+      // Behind the playhead: what was drawn (the tempo moved to meet you); ahead: the plan from where it stands now.
       const half = tol * usableH, ctr = [];
-      for (let x = -12; x <= W + 12; x += 4) ctr.push([x, yToPx(evalTempoAt(nowT + (x - playheadX) / pxPerSec, tp).y)]);
+      const t0 = sim.shown.length ? sim.shown[0].t : nowT;
+      for (let x = -12; x < playheadX; x += 4) {
+        const d = (x - playheadX) / pxPerSec;
+        if (nowT + d < t0) ctr.push([x, yToPx(tempoShown(d, tp, nowT))]);
+      }
+      for (const p of sim.shown) ctr.push([playheadX + (p.t - nowT) * pxPerSec, yToPx(p.y)]);
+      for (let x = playheadX; x <= W + 12; x += 4) ctr.push([x, yToPx(tempoShown((x - playheadX) / pxPerSec, tp, nowT))]);
       const groove = new Path2D(), upper = new Path2D(), lower = new Path2D(), mid = new Path2D();
       ctr.forEach(([x, y], i) => {
         const m = i ? 'lineTo' : 'moveTo';
@@ -2903,8 +3022,9 @@
       ctx.font = '600 10.5px Onest, system-ui, sans-serif';
       ctx.fillText('СРЕДА 50%', 10, yToPx(0.5) - 5);
 
-      const firstCycle = Math.max(0, Math.floor(tLeft / tp.period));
-      const lastCycle = Math.ceil(tRight / tp.period);
+      const firstCycle = Math.max(0, Math.floor(sim.tempoT / tp.period));   // labels ride the tempo's clock
+      const lastCycle = Math.ceil((sim.tempoT + windowSec) / tp.period);
+      const labelA = sim.blend ? blendW(nowT) : 1;   // after a jump they fade in at their new places
       ctx.font = '600 11.5px Onest, system-ui, sans-serif';
       ctx.textAlign = 'center';
       for (let c = firstCycle; c <= lastCycle; c++) {
@@ -2916,9 +3036,9 @@
           ...(tp.T >= 0.4 ? [{ t: base + tp.E + tp.B + tp.C + tp.T * 0.5, label: '⏸ ' + tp.T + 's', y: 1.0 }] : [])
         ];
         marks.forEach(m => {
-          const mx = playheadX + (m.t - nowT) * pxPerSec;
+          const mx = playheadX + (m.t - sim.tempoT) * pxPerSec;
           if (mx > playheadX + 24 && mx < W - 24) {
-            ctx.fillStyle = `rgba(${C.ink}, 0.72)`;
+            ctx.fillStyle = `rgba(${C.ink}, ${0.72 * labelA})`;
             const labelY = m.y === 0 ? yToPx(0) + 18 : (m.y === 1 ? yToPx(1) - 12 : yToPx(0.5) + 4);
             ctx.fillText(m.label, mx, labelY);
           }
@@ -2956,7 +3076,7 @@
       }
 
       // the target: a cup pressed into the floor
-      const targetPy = yToPx(curTarget.y);
+      const targetPy = yToPx(curY);
       const cup = new Path2D();
       cup.arc(playheadX, targetPy, 14, 0, Math.PI * 2);
       ctx.save();
