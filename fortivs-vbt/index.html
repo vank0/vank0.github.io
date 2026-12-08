@@ -1329,7 +1329,9 @@
         mint: '134, 239, 172', label: '165, 180, 205', line: '125, 150, 190', blue: '91, 140, 255', blue2: '122, 163, 255',
         pink: '255, 93, 110', gold: '255, 209, 102', orange: '243, 168, 64',
         bg0: '#111a2c', bg1: '#060a11', bgFlat: '#060a11', core0: '#22304b', core1: '#0a101b', rule: '#1b2436', light: false,
-        surf0: '#131b29', surf1: '#090e16', floor: '#070b12', sh: '0, 0, 0', shA: 0.85, li: '255, 255, 255', liA: 0.1
+        surf0: '#131b29', surf1: '#090e16', floor: '#070b12', sh: '0, 0, 0', shA: 0.85, li: '255, 255, 255', liA: 0.1,
+        // the printed case (C_TRAY / C_CAP / C_SH in cad/fortivs_vbt1_compact_v70.scad): one colour in both themes, only the rim light differs
+        dTray: '41, 43, 48', dCap: '61, 66, 74', dShutter: '217, 107, 26', dGlass: '10, 13, 20', dPcb: '160, 32, 36', dChip: '18, 18, 20', dRim: '96, 130, 186'
       },
       light: {
         grid: '71, 85, 105', sky: '2, 132, 199', muted: '86, 97, 122', ink: '25, 33, 49', hi: '25, 33, 49',
@@ -1337,7 +1339,8 @@
         mint: '21, 128, 61', label: '78, 90, 114', line: '96, 110, 138', blue: '31, 91, 216', blue2: '41, 101, 226',
         pink: '198, 34, 57', gold: '196, 132, 0', orange: '180, 83, 9',
         bg0: '#f9fafc', bg1: '#e3e8ef', bgFlat: '#edf0f5', core0: '#ffffff', core1: '#d9dfe8', rule: '#d3d9e3', light: true,
-        surf0: '#f5f7fa', surf1: '#e7ebf1', floor: '#dde3ec', sh: '88, 104, 135', shA: 0.5, li: '255, 255, 255', liA: 1
+        surf0: '#f5f7fa', surf1: '#e7ebf1', floor: '#dde3ec', sh: '88, 104, 135', shA: 0.5, li: '255, 255, 255', liA: 1,
+        dTray: '41, 43, 48', dCap: '61, 66, 74', dShutter: '217, 107, 26', dGlass: '10, 13, 20', dPcb: '160, 32, 36', dChip: '18, 18, 20', dRim: '150, 165, 190'
       }
     };
     let C = PAL[document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'];
@@ -1890,62 +1893,89 @@
       lastY: 0
     };
 
-    // Build Fortivs-VBT-1 Hex Dumbbell octagonal stealth enclosure mesh in local body coordinates
-    // X = length (0.44), Y = width (0.30), Z = height (0.11); laser window on +Z top face
-    function buildHexEnclosure() {
-      const lx = 0.22, ly = 0.15, ch = 0.055, hz = 0.055;
-      const ring = [
-        [ lx - ch,  ly], [ lx,  ly - ch],
-        [ lx, -ly + ch], [ lx - ch, -ly],
-        [-lx + ch, -ly], [-lx, -ly + ch],
-        [-lx,  ly - ch], [-lx + ch,  ly]
-      ];
-      const topVerts = ring.map(([x, y]) => [x, y,  hz]);
-      const botVerts = ring.map(([x, y]) => [x, y, -hz]);
+    // The case is compact v7.0 from cad/compact_v70_stl, packed by tools/make_twin_model.py (laser axis at x = y = 0).
+    // WebGL draws it with a depth buffer into an offscreen canvas that is composited between the beam and the axes.
+    const TWIN_SCALE = 0.0085;    // display units per mm: the 52.5 mm case is drawn ~8.5× life size next to a beam in metres
+    const TWIN_YAW = Math.PI;     // ponytail: USB-C on body +X as in the old twin; turn in π/2 steps if a real tilt test disagrees
+    const TWIN_TOP = 13.05 * TWIN_SCALE;                   // top face (the case is 26.1 mm high, centred on z = 0)
+    const TWIN_CHIP_Z = (21.8 - 13.05) * TWIN_SCALE;       // VL53L1X chip under the laser window
+    const TWIN_LED = [(27.31 - 3.4) * TWIN_SCALE, (18.6 - 24.4) * TWIN_SCALE, TWIN_TOP];   // XIAO user LED hole, after the yaw
+    const TWIN_PARTS = ['dTray', 'dCap', 'dShutter', 'dGlass', 'dPcb', 'dChip'];
+    const twin = { gl: null };
 
-      const faces = [];
-      // Top cap (+Z)
-      faces.push({ pts: topVerts, color: [36, 48, 68], stroke: 'rgba(148,163,184,0.45)' });
-      // Bottom cap (-Z)
-      faces.push({ pts: [...botVerts].reverse(), color: [20, 27, 40], stroke: 'rgba(100,116,139,0.35)' });
-      // 8 side bevel faces
-      for (let i = 0; i < 8; i++) {
-        const j = (i + 1) % 8;
-        const isUsbFace = (i === 1); // +X short side has USB-C port
-        faces.push({
-          pts: [botVerts[i], botVerts[j], topVerts[j], topVerts[i]],
-          color: isUsbFace ? [52, 66, 90] : [27, 37, 54],
-          stroke: 'rgba(148,163,184,0.32)'
-        });
+    function twinInit(buf) {
+      const gl = document.createElement('canvas').getContext('webgl', { antialias: true, premultipliedAlpha: true });
+      if (!gl) return;
+      const dv = new DataView(buf);
+      const nv = dv.getUint32(0, true), nt = dv.getUint32(4, true);
+      const V = new Int16Array(buf, 8, nv * 3);
+      const T = new Uint16Array(buf, 8 + nv * 6, nt * 3);
+      const P = new Uint8Array(buf, 8 + nv * 6 + nt * 6, nt);
+      const cy = Math.cos(TWIN_YAW), sy = Math.sin(TWIN_YAW), k = TWIN_SCALE / 100;
+      const vtx = i => { const x = V[i * 3] * k, y = V[i * 3 + 1] * k; return [cy * x - sy * y, sy * x + cy * y, V[i * 3 + 2] * k]; };
+      const data = new Float32Array(nt * 3 * 7);   // flat shading: every triangle gets its own 3 vertices (pos, normal, part)
+      for (let t = 0, o = 0; t < nt; t++) {
+        const a = vtx(T[t * 3]), b = vtx(T[t * 3 + 1]), c = vtx(T[t * 3 + 2]);
+        const n = vecNorm(vecCross(vecSub(b, a), vecSub(c, a)));
+        for (const p of [a, b, c]) { data.set(p, o); data.set(n, o + 3); data[o + 6] = P[t]; o += 7; }
       }
-      // Silver USB-C port bezel on +X face
-      faces.push({
-        pts: [
-          [lx + 0.004, -0.042, -0.018],
-          [lx + 0.004,  0.042, -0.018],
-          [lx + 0.004,  0.042,  0.018],
-          [lx + 0.004, -0.042,  0.018]
-        ],
-        color: [185, 198, 218],
-        stroke: '#e2e8f0'
+      const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+      const prog = gl.createProgram();
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, `
+        attribute vec3 aPos; attribute vec3 aNrm; attribute float aPart;
+        uniform mat3 uR; uniform vec3 uCam, uRight, uUp, uFwd, uLight, uRim; uniform vec2 uF; uniform vec3 uCol[6];
+        varying vec3 vCol;
+        void main() {
+          vec3 w = uR * aPos, r = w - uCam;
+          float cz = dot(r, uFwd);
+          // same projection as project3d(): x = W/2 + cx/cz·f, y = 0.54·H − cy/cz·f; depth over 0.1..20
+          gl_Position = vec4(dot(r, uRight) * uF.x, dot(r, uUp) * uF.y - 0.08 * cz, (cz * 20.1 - 4.0) / 19.9, cz);
+          vec3 n = normalize(uR * aNrm), v = normalize(uCam - w);
+          float key = max(dot(n, uLight), 0.0), sky = 0.5 + 0.5 * n.z;
+          float spec = pow(max(dot(reflect(-uLight, n), v), 0.0), 28.0), rim = pow(1.0 - abs(dot(n, v)), 3.0);
+          vCol = uCol[int(aPart + 0.5)] * (0.34 + 0.28 * sky + 0.7 * key) + 0.16 * spec + uRim * rim * 0.55;
+        }`));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `
+        precision mediump float; varying vec3 vCol;
+        void main() { gl_FragColor = vec4(vCol, 1.0); }`));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { console.warn('twin shader:', gl.getProgramInfoLog(prog)); return; }
+      gl.useProgram(prog);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      [['aPos', 3, 0], ['aNrm', 3, 12], ['aPart', 1, 24]].forEach(([name, size, off]) => {
+        const loc = gl.getAttribLocation(prog, name);
+        gl.enableVertexAttribArray(loc);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 28, off);
       });
-
-      // White contrast optical ring on top (+Z)
-      const ringN = 14;
-      const optRing = [];
-      const optInner = [];
-      for (let i = 0; i < ringN; i++) {
-        const a = (i / ringN) * Math.PI * 2;
-        optRing.push([Math.cos(a) * 0.072, Math.sin(a) * 0.072, hz + 0.003]);
-        optInner.push([Math.cos(a) * 0.042, Math.sin(a) * 0.042, hz + 0.005]);
-      }
-      faces.push({ pts: optRing,  color: [226, 232, 240], stroke: '#ffffff', noShade: true });
-      faces.push({ pts: optInner, color: [10, 14, 24],    stroke: '#38bdf8', noShade: true });
-
-      return faces;
+      gl.enable(gl.DEPTH_TEST);
+      twin.u = Object.fromEntries(['uR', 'uCam', 'uRight', 'uUp', 'uFwd', 'uLight', 'uRim', 'uF', 'uCol'].map(n => [n, gl.getUniformLocation(prog, n)]));
+      twin.n = nt * 3;
+      twin.gl = gl;
     }
+    fetch('models/twin_compact_v70.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+      .then(twinInit).catch(e => console.warn('twin model:', e));
 
-    const ENCLOSURE_FACES = buildHexEnclosure();
+    // Draws the case into ctx (CSS pixels W × H); false until the model is in.
+    function twinDraw(ctx, W, H, R, camPos, right, up, fwd, focal, lightDir) {
+      const gl = twin.gl;
+      if (!gl) return false;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const cv = gl.canvas, pw = Math.round(W * dpr), ph = Math.round(H * dpr);
+      if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+      gl.viewport(0, 0, pw, ph);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      const u = twin.u, rgb = s => s.split(',').map(c => c / 255);
+      gl.uniformMatrix3fv(u.uR, false, [R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]]);   // R is row-major
+      gl.uniform3fv(u.uCam, camPos); gl.uniform3fv(u.uRight, right); gl.uniform3fv(u.uUp, up); gl.uniform3fv(u.uFwd, fwd);
+      gl.uniform3fv(u.uLight, lightDir); gl.uniform3fv(u.uRim, rgb(C.dRim));
+      gl.uniform2f(u.uF, focal / (W / 2), focal / (H / 2));
+      gl.uniform3fv(u.uCol, TWIN_PARTS.flatMap(k => rgb(C[k])));
+      gl.drawArrays(gl.TRIANGLES, 0, twin.n);
+      ctx.drawImage(cv, 0, 0, W, H);
+      return true;
+    }
 
     function project3d(p, camPos, right, up, fwd, W, H, focal) {
       const rel = vecSub(p, camPos);
@@ -2063,7 +2093,7 @@
       const fovDeg = ROI_FOV_DEG[roi] || 19;
       const halfAngleRad = (fovDeg * 0.5) * Math.PI / 180;
       const hitPt = [laserDir[0] * distM, laserDir[1] * distM, laserDir[2] * distM];
-      const lensOrigin = mulMat3Vec(R, [0, 0, 0.058]);
+      const lensOrigin = mulMat3Vec(R, [0, 0, TWIN_TOP]);
       const coneRadius = distM * Math.tan(halfAngleRad);
       const footDiamCm = Math.round(coneRadius * 200);
 
@@ -2148,44 +2178,20 @@
         }
       }
 
-      // 4. Shaded 3D Fortivs-VBT-1 Hex Enclosure (Painter's algorithm depth sort)
+      // 4. The case (compact v7.0), then the laser and the user LED glowing through their holes when the top faces us
       const lightDir = vecNorm([0.5, -0.4, 0.85]);
-      const renderFaces = [];
-      for (const f of ENCLOSURE_FACES) {
-        const wPts = f.pts.map(v => mulMat3Vec(R, v));
-        const p2 = wPts.map(proj);
-        if (p2.some(p => !p)) continue;
-
-        const avgZ = p2.reduce((s, p) => s + p.z, 0) / p2.length;
-        let col = f.color;
-        if (!f.noShade && wPts.length >= 3) {
-          const n = vecNorm(vecCross(vecSub(wPts[1], wPts[0]), vecSub(wPts[2], wPts[0])));
-          const diff = Math.max(0, vecDot(n, lightDir));
-          const shade = 0.48 + 0.65 * diff;
-          col = f.color.map(c => Math.min(255, Math.round(c * shade)));
-        }
-        renderFaces.push({ p2, avgZ, col, stroke: f.stroke });
-      }
-      renderFaces.sort((a, b) => b.avgZ - a.avgZ);
-
-      for (const rf of renderFaces) {
-        ctx.fillStyle = `rgb(${rf.col[0]}, ${rf.col[1]}, ${rf.col[2]})`;
-        ctx.strokeStyle = rf.stroke;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        rf.p2.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-      }
-
-      // Glowing status LED dot on top of enclosure
-      const ledPt = proj(mulMat3Vec(R, [-0.12, 0.0, 0.058]));
-      if (ledPt) {
-        ctx.fillStyle = liveOn() ? `rgb(${C.green})` : `rgb(${C.sky})`;
-        ctx.beginPath();
-        ctx.arc(ledPt.x, ledPt.y, 3.2, 0, Math.PI * 2);
-        ctx.fill();
+      if (twinDraw(ctx, W, H, R, camPos, right, up, fwd, focal, lightDir)) {
+        const topN = mulMat3Vec(R, [0, 0, 1]);
+        const glow = (local, rgb, r) => {
+          const w = mulMat3Vec(R, local), p = proj(w);
+          if (!p || vecDot(topN, vecNorm(vecSub(camPos, w))) < 0.3) return;
+          const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
+          g.addColorStop(0, `rgba(${rgb}, 0.95)`); g.addColorStop(0.35, `rgba(${rgb}, 0.45)`); g.addColorStop(1, `rgba(${rgb}, 0)`);
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2); ctx.fill();
+        };
+        glow([0, 0, TWIN_CHIP_Z], beamRgb, 3.5);
+        glow(TWIN_LED, liveOn() ? C.green : C.sky, 2.6);
       }
 
       // 5. Local Sensor Axes (+X red, +Y green, +Z cyan)
