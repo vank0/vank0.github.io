@@ -30,12 +30,12 @@
       --accent-2: #3d78f0;
       --on-accent: #ffffff;
       --green: #11804a;
-      --amber: #a35b00;
+      --amber: #8f4f00;
       --red: #c62239;
       --purple: #6a48d6;
       --screen: #edf0f5;
       --screen-ink: #2b3548;
-      --screen-dim: #6b768c;
+      --screen-dim: #5a6579;
       --raise: 8px 8px 18px var(--lo), -8px -8px 18px var(--hi);
       --raise-sm: 4px 4px 9px var(--lo), -4px -4px 9px var(--hi);
       --raise-xs: 2px 2px 5px var(--lo), -2px -2px 5px var(--hi);
@@ -70,7 +70,12 @@
     }
 
     * { box-sizing: border-box; }
-    html { background: var(--face); scroll-padding-top: 96px; }
+    html {
+      background: var(--face); scroll-padding-top: 96px;
+      caret-color: var(--accent); accent-color: var(--accent);
+      scrollbar-color: color-mix(in oklab, var(--lo), var(--muted) 35%) var(--face);
+    }
+    ::selection { background: color-mix(in oklab, var(--accent), transparent 72%); color: var(--ink); }
     body {
       margin: 0;
       font: 400 15px/1.5 var(--font);
@@ -79,7 +84,8 @@
       -webkit-font-smoothing: antialiased;
       -webkit-tap-highlight-color: transparent;
     }
-    a { color: var(--accent); }
+    .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    a { color: var(--accent); text-underline-offset: .2em; text-decoration-thickness: from-font; }
     h1, h2, h3 { margin: 0; font-family: var(--display); letter-spacing: -0.015em; }
     :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 10px; }
 
@@ -392,7 +398,8 @@
       box-shadow: 1px 1px 3px var(--lo), -1px -1px 2px var(--hi), inset 0 0 0 1px #0002;
     }
 
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); gap: 20px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 20px; }
+    @media (max-width: 520px) { .kpis { gap: 14px; } .kpis > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
     .kpi { padding: 18px 18px 16px; border-radius: 22px; box-shadow: var(--raise-sm); background: var(--face); min-width: 0; }
     .kpi .sub { margin-top: 8px; font-size: 12.5px; }
     .kpi .pill { margin-top: 10px; }
@@ -420,7 +427,7 @@
     .tempo-inputs input { width: 46px; padding: 6px 4px; box-shadow: var(--raise-xs); background: var(--convex); }
 
     /* ---------- sensors ---------- */
-    .sense-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; }
+    .sense-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
     .sense-tile {
       padding: 14px 16px; border-radius: 20px; box-shadow: var(--raise-sm);
       display: flex; flex-direction: column; gap: 6px;
@@ -453,6 +460,11 @@
     .oled-frame { position: relative; padding: 14px; border-radius: 22px; box-shadow: var(--well); }
     .oled-frame canvas { image-rendering: pixelated; background: #000; border-radius: 6px; aspect-ratio: 4 / 1; height: auto; box-shadow: 0 0 0 6px #05070b; }
     .oled-frame.breathing canvas { animation: oledBreath 1.2s ease-in-out infinite; }
+    .oled-frame.blank::after {
+      content: 'Екранът на сензора е изгасен. „Статус“ или „Покажи серията“ го събуждат.';
+      position: absolute; inset: 14px; display: grid; place-items: center; padding: 0 24px; text-align: center;
+      color: #7d8aa1; font: 500 13.5px/1.5 var(--font); pointer-events: none;
+    }
     @keyframes oledBreath { 0%, 100% { opacity: .2; } 50% { opacity: 1; } }
     #editCanvas { cursor: crosshair; touch-action: none; }
     .tool-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -658,6 +670,7 @@
 
       <!-- ============================== ТАБЛО ============================== -->
       <section class="page" data-page="live" aria-label="Табло">
+        <h2 class="sr-only">Табло</h2>
         <div class="card">
           <div class="bloom-grid">
             <div class="screen bloom-screen">
@@ -1243,7 +1256,7 @@
               <p class="sub">Всичко от сензора по кабела. Цъкни етикет, за да го скриеш.</p>
             </div>
             <div class="controls">
-              <label class="check-lbl"><input id="usbShowTele" type="checkbox" /> Телеметрия (<span id="usbTeleHz">0</span> Hz)</label>
+              <label class="check-lbl"><input id="usbShowTele" type="checkbox" /> <span>Телеметрия, <span id="usbTeleHz">0</span> Hz</span></label>
               <label class="check-lbl"><input id="usbFollow" type="checkbox" checked /> Следвай края</label>
             </div>
           </div>
@@ -2281,9 +2294,16 @@
     // =========================================================================
     function drawRawChart() {
       const canvas = $('chart');
-      const ctx = canvas.getContext('2d');
-      const W = canvas.width, H = canvas.height;
-      ctx.clearRect(0, 0, W, H);
+      if (!canvas.clientWidth) return;   // page hidden: drawn again when it scrolls into view
+      const [ctx, W, H] = fitCanvas(canvas);
+      if (!traceHistory.length) {
+        ctx.font = '500 12.5px Onest, system-ui, sans-serif';
+        ctx.fillStyle = `rgba(${C.muted}, 0.9)`;
+        ctx.textAlign = 'center';
+        ctx.fillText('Свържи сензора и тук ще тече суровият сигнал.', W / 2, H / 2 + 4);
+        ctx.textAlign = 'left';
+        return;
+      }
 
       ctx.strokeStyle = C.rule;
       ctx.lineWidth = 1;
@@ -2348,7 +2368,7 @@
       ctx.stroke();
 
       ctx.fillStyle = `rgb(${C.muted})`;
-      ctx.font = '11px ui-monospace, monospace';
+      ctx.font = '500 11px Onest, system-ui, sans-serif';
       ctx.fillText(Math.round(maxD) + ' mm', 8, 14);
       ctx.fillText(Math.round(minD) + ' mm', 8, H - 5);
     }
@@ -3334,6 +3354,7 @@
       if ((mirror.scene === 'go' && age > 3000) || (mirror.scene === 'reps' && age > 30000) || (mirror.scene === 'custom' && age / 1000 >= mirror.customSec)) mirror.scene = 'off';
       const found = !mirror.find && mirror.foundAt && now - mirror.foundAt < 2500;
       $('mirrorFrame').classList.toggle('breathing', mirror.find);
+      $('mirrorFrame').classList.toggle('blank', !mirror.find && !found && mirror.scene === 'off' && now >= mirror.statusUntil);
       if (mirror.find) drawFind(f, now - mirror.findSince, mirror.findRssi);
       else if (found) drawFound(f);
       else if (mirror.scene === 'reps') drawReps(f, mirror.sc);
@@ -4733,7 +4754,12 @@
 
     // Canvases draw only while on screen: hidden pages, closed folds and scrolled-away cards cost nothing
     const visibleEls = new Set();
-    const visIO = new IntersectionObserver(es => es.forEach(e => e.isIntersecting ? visibleEls.add(e.target) : visibleEls.delete(e.target)));
+    const visIO = new IntersectionObserver(es => es.forEach(e => {
+      if (!e.isIntersecting) return visibleEls.delete(e.target);
+      visibleEls.add(e.target);
+      if (e.target.id === 'chart') drawRawChart();   // drawn per sample; this covers arriving with none
+    }));
+    visIO.observe($('chart'));
     function onScreen(el) { return visibleEls.has(el); }
     ['view3dCanvas', 'lidarCanvas', 'micCanvas', 'bloomCanvas', 'tunnelCanvas'].forEach(id => visIO.observe($(id)));
 
