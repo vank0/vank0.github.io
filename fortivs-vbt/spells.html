@@ -82,7 +82,7 @@
     .status { position: absolute; left: 18px; bottom: 12px; z-index: 2; max-width: 40%; font: italic 500 15px/1.2 var(--serif); color: var(--parch-dim); pointer-events: none; }
     .status i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #6d6286; vertical-align: 2px; }
     .status.live i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-    #stage[data-mode="free"] .status { top: 25px; bottom: auto; }
+    #stage[data-mode="free"] .status, #stage[data-mode="train"] .status { top: 25px; bottom: auto; }
 
     /* ---- the spellbook strip (free casting) ---- */
     .book { position: absolute; left: 50%; bottom: 12px; z-index: 3; transform: translateX(-50%); display: flex; gap: 2px; max-width: calc(100% - 24px);
@@ -94,6 +94,8 @@
     .rune svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
     .rune:hover, .rune[aria-pressed="true"] { color: var(--gold); background: rgba(243, 201, 105, .09); }
     .rune.lit { animation: lit 1.5s ease-out; }
+    .rune { position: relative; }
+    .rune[data-mine]::after { content: ""; position: absolute; top: 6px; right: 13px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
     @keyframes lit { 0% { color: #fff; box-shadow: inset 0 0 0 1px var(--gold), 0 0 26px rgba(243, 201, 105, .7); } }
 
     /* ---- menu, aiming and results ---- */
@@ -108,6 +110,7 @@
     .menu h2 { font-size: clamp(26px, 3.6vw, 44px); }
     .menu p { max-width: 44ch; margin: 14px auto 0; font: italic 500 clamp(17px, 2vw, 22px)/1.45 var(--serif); color: var(--parch); }
     .menu .small { margin-top: 16px; font-size: 16px; color: var(--parch-dim); }
+    .linkbtn { padding: 0; border: 0; background: none; color: var(--gold-hi); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 26px; }
     .btn { padding: 14px 28px; border: 0; border-radius: 999px; cursor: pointer; font: 700 19px/1 var(--serif); letter-spacing: .01em; color: #2a1904;
       background: linear-gradient(180deg, #fff0c2, var(--gold) 48%, #c48f37); box-shadow: 0 0 0 1px rgba(255, 231, 168, .6), 0 10px 30px -10px rgba(243, 201, 105, .75);
@@ -195,8 +198,10 @@
         <div class="choices">
           <button class="btn" id="bTrial">Започни изпита</button>
           <button class="btn ghost" id="bFree">Свободна магия</button>
+          <button class="btn ghost" id="bTrain">Научи пръчката</button>
         </div>
         <p class="small" id="mHint"></p>
+        <p class="small" id="mMine" hidden><span id="mMineTxt"></span> <button class="linkbtn" id="bForget">Забрави го</button></p>
       </section>
       <section id="mAim" hidden>
         <h2>Насочи пръчката към звездата</h2>
@@ -222,7 +227,7 @@
 </div>
 
 <script type="module">
-import { Wand, listen, reportHeight, recognize, GLYPHS, glyphPath, EMBED, CAST, clamp } from './wand.js';
+import { Wand, listen, reportHeight, recognize, learn, mine, GLYPHS, glyphPath, EMBED, CAST, clamp } from './wand.js';
 
 const $ = id => document.getElementById(id);
 if (EMBED) document.documentElement.classList.add('embed');
@@ -970,7 +975,7 @@ function fxSpiritus(x, y) {
 // The wand
 // =====================================================================
 const wand = new Wand('vbt.wand.spellSpan', 60);
-let linkOn = false, linkName = '', lastSample = 0;
+let linkOn = false, linkName = '', lastSample = -1e9;   // not 0: performance.now() starts near 0 in a fresh frame
 const live = () => linkOn && performance.now() - lastSample < 900;
 const src = listen(wand, {
   onLink(on, name) {
@@ -996,15 +1001,15 @@ wand.listeners.push(w => {
   if (!linkOn) return;
   if (!canDraw()) { if (stroke) endStroke(false); pre.length = 0; return; }
   const p = [w.x, w.y], d = [w.fx, w.fy];
-  if (!stroke) {
-    pre.push([p, d]); if (pre.length > 4) pre.shift();
-    if (w.speed > START) { stroke = { raw: pre.map(q => q[0]), disp: pre.map(q => q[1]), slowT: 0 }; pre.length = 0; wand.hold = true; }
+  if (!stroke) {   // the last 0.15 s before the swing gets fast belong to the stroke (time, not samples: 30 or 100 Hz)
+    pre.push([p, d, w.t]); while (w.t - pre[0][2] > .15) pre.shift();
+    if (w.speed > START) { stroke = { raw: pre.map(q => q[0]), disp: pre.map(q => q[1]), t0: pre[0][2], slowT: 0 }; pre.length = 0; wand.hold = true; }
     return;
   }
   stroke.raw.push(p); stroke.disp.push(d);
   if (w.speed < END) { if (!stroke.slowT) stroke.slowT = w.t; else if (w.t - stroke.slowT > .18) endStroke(true); }
   else stroke.slowT = 0;
-  if (stroke && stroke.raw.length > 320) endStroke(true);
+  if (stroke && w.t - stroke.t0 > 7) endStroke(true);
 });
 function endStroke(commit) {
   wand.hold = false;
@@ -1035,10 +1040,10 @@ function pathDeg(p) { let L = 0; for (let i = 1; i < p.length; i++) L += Math.hy
 // =====================================================================
 // The game
 // =====================================================================
-const game = { mode: 'menu', phase: 'idle', queue: [], idx: 0, score: 0, streak: 0, lives: 3, accs: [], best: null, tLeft: 0, limit: 15, wait: 0, aimStill: 0, after: null };
+const game = { mode: 'menu', phase: 'idle', takes: [], queue: [], idx: 0, score: 0, streak: 0, lives: 3, accs: [], best: null, tLeft: 0, limit: 15, wait: 0, aimStill: 0, after: null };
 let target = null, guide = null;
 const accOf = s => Math.round(clamp(s / .85, 0, 1) * 100);
-const canDraw = () => game.mode === 'free' || (game.mode === 'trial' && game.phase === 'ask');
+const canDraw = () => game.mode === 'free' || (game.mode === 'trial' && game.phase === 'ask') || (game.mode === 'train' && !!target);
 
 function onStroke(s) {
   if (pathDeg(s.raw) < 12) return;                    // a nudge, not a spell
@@ -1046,6 +1051,7 @@ function onStroke(s) {
   ghosts.push(ghost);
   const pts = s.disp.map(toPx);
   const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  if (game.mode === 'train') return teach(s, ghost, cx, cy);
   const res = recognize(s.raw), best = res[0];
   if (game.mode === 'trial') {
     const own = res.find(r => r.glyph === target.g);
@@ -1086,6 +1092,46 @@ function fizzle(own, best, ghost) {
   SFX.fizzle();
   const looks = best && best.score >= .38 && (!own || best.glyph !== own.glyph) ? `Прилича на ${byGlyph[best.glyph].name}.` : 'Задръж за миг, после рисувай с едно плавно движение.';
   verdict('Магията угасна', own ? `Точност ${accOf(own.score)}%. ${looks}` : looks, false);
+}
+// ---- "Научи пръчката": 3 strokes of a glyph in your own hand become extra templates (wand.js learn) ----
+const TAKES = 3;
+function teach(s, ghost, x, y) {
+  const g = target.g, book = recognize(s.raw, null, false), own = book.find(r => r.glyph === g), best = book[0];
+  // ponytail: the book's shape is the sanity check; a stroke far from it (or clearly another glyph) is not learnt
+  if (own.score < .2 || (best.glyph !== g && best.score >= CAST && best.score - own.score > .25)) {
+    ghost.ok = false; ghost.col = '150,140,170'; SFX.fizzle();
+    return verdict('Не го запомних', best.glyph !== g && best.score >= CAST ? `Това е по-скоро ${byGlyph[best.glyph].name}. Следвай златния знак.` : `Не прилича на ${target.name}. Следвай златния знак.`, false);
+  }
+  ghost.ok = true; ghost.col = target.col;
+  game.takes.push(s.raw);
+  if (game.takes.length < TAKES) {
+    SFX.aim();
+    for (let i = 0; i < 18; i++) { const a = i / 18 * TAU; emit({ x, y, vx: Math.cos(a) * 120, vy: Math.sin(a) * 120, drag: 2.4, ttl: .7, size: 3, col: target.col }); }
+    verdict(`${game.takes.length} от ${TAKES}`, 'Още веднъж, по същия начин.', true);
+    $('gist').textContent = trainGist();
+    return;
+  }
+  learn(g, game.takes);
+  game.takes = [];
+  play(target.fx(x, y));
+  verdict('Запомних!', `${target.name} вече познава твоя почерк.`, true);
+  markRunes();
+  const done = target;
+  setTimeout(() => { if (game.mode === 'train' && target === done) trainOn(SPELLS.find(sp => !mine()[sp.g]) || null); }, 2600);
+}
+const trainGist = () => `Изрисувай го ${TAKES} пъти по своему: ${game.takes.length} от ${TAKES}.`;
+function trainOn(spell) {
+  game.takes = [];
+  setGuide(spell);
+  for (const r of document.querySelectorAll('.rune')) r.setAttribute('aria-pressed', String(!!spell && r.dataset.g === spell.g));
+  showTitle(spell ? { name: spell.name, gist: trainGist() } : { name: 'Готово', gist: 'Пръчката познава всичките десет знака. Избери руна, за да научиш някой отново.' });
+}
+function markRunes() {
+  const m = mine();
+  for (const r of document.querySelectorAll('.rune')) r.toggleAttribute('data-mine', !!m[r.dataset.g]);
+  const n = Object.keys(m).length;
+  $('mMine').hidden = !n;
+  $('mMineTxt').textContent = `Пръчката знае твоя почерк за ${n} от ${SPELLS.length} знака.`;
 }
 function verdict(title, sub, ok) {
   const v = $('verdict');
@@ -1131,6 +1177,11 @@ function start(mode) {
     stage.dataset.mode = 'trial';
     $('book').hidden = true;
     nextSpell();
+  } else if (mode === 'train') {
+    Object.assign(game, { mode: 'train', phase: 'train' });
+    stage.dataset.mode = 'train';
+    $('book').hidden = false;
+    trainOn(SPELLS.find(sp => !mine()[sp.g]) || SPELLS[0]);
   } else {
     Object.assign(game, { mode: 'free', phase: 'free' });
     stage.dataset.mode = 'free';
@@ -1385,6 +1436,8 @@ setInterval(refreshStatus, 700);
 $('bTrial').onclick = () => begin('trial');
 $('bAgain').onclick = () => begin('trial');
 $('bFree').onclick = $('bFree2').onclick = () => begin('free');
+$('bTrain').onclick = () => begin('train');
+$('bForget').onclick = () => { learn(); markRunes(); };
 $('bSkip').onclick = () => start(game.next);
 $('bMenu').onclick = () => menu('mStart');
 $('bCenter').onclick = () => {
@@ -1417,6 +1470,7 @@ addEventListener('keydown', e => {
 $('book').innerHTML = SPELLS.map(s => `<button class="rune" data-g="${s.g}" aria-pressed="false" title="${s.gist}"><svg viewBox="0 0 100 100" aria-hidden="true"><path d="${glyphPath(s.g, 100, 14)}"/></svg>${s.name.split(' ')[0]}</button>`).join('');
 $('book').addEventListener('click', e => {
   const b = e.target.closest('.rune'); if (!b) return;
+  if (game.mode === 'train') return trainOn(byGlyph[b.dataset.g]);
   const on = b.getAttribute('aria-pressed') !== 'true';
   for (const r of document.querySelectorAll('.rune')) r.setAttribute('aria-pressed', 'false');
   b.setAttribute('aria-pressed', String(on));
@@ -1425,6 +1479,7 @@ $('book').addEventListener('click', e => {
   showTitle(s || { name: '', gist: 'Изрисувай който и да е знак от книгата долу.' });
 });
 
+markRunes();
 reportHeight($('wrap'));
 menu('mStart');
 </script>

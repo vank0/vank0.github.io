@@ -1380,6 +1380,7 @@
     const VBT_SERVICE_UUID     = '76627400-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_SAMPLE_CHAR_UUID = '76627401-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_CTRL_CHAR_UUID   = '76627402-1fb5-459e-8fcc-c5c9c331914b';
+    const VBT_IMU_CHAR_UUID    = '76627403-1fb5-459e-8fcc-c5c9c331914b'; // v1.4: gyro at 100 Hz while subscribed
     const VBT_EVENT_CHAR_UUID  = '76627404-1fb5-459e-8fcc-c5c9c331914b';
     const VBT_DISPLAY_CHAR_UUID = '76627405-1fb5-459e-8fcc-c5c9c331914b'; // v1.7: the optional OLED
     const VBT_HEALTH_CHAR_UUID  = '76627406-1fb5-459e-8fcc-c5c9c331914b'; // v1.8.1: what each part is doing
@@ -1563,6 +1564,7 @@
     let logChar = null;     // v1.8.2: the diagnostic log; the device sends nothing until we subscribe
     let audioChar = null;   // v1.9: live PDM microphone; powered off until subscribed
     let sensorsChar = null; // v2.0: onboard extras (temps, 6D, taps, sigMotion, pedometer, KWS, NFC)
+    let imuChar = null, imuOn = false;   // v1.4: the 100 Hz gyro, only while the wand or the air mouse is on screen
     let wakeLock = null;
     let isBleConnected = false;
     let usbLive = false;   // set by the USB (Web Serial) module at the end of the page
@@ -1628,7 +1630,7 @@
       $('btnFind').disabled = !connected;
       $('btnSleep').disabled = !connected;
       $('btnRec').disabled = !connected;
-      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); stopMic(true); audioChar = null; setMicUi(false); sensorsChar = null; resetSensorsUi(false); }
+      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); stopMic(true); audioChar = null; setMicUi(false); sensorsChar = null; resetSensorsUi(false); imuChar = null; imuOn = false; }
       $('btnEditSend').disabled = !connected;
       $('vStatus').textContent = connected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'BLE: прекъснат';
       if (!connected) {
@@ -1692,6 +1694,11 @@
           onSensorsPacket(await sensorsChar.readValue());
           await sensorsChar.startNotifications().catch(() => {});
         } catch (_) { sensorsChar = null; resetSensorsUi(false, true); }
+        try {
+          imuChar = await service.getCharacteristic(VBT_IMU_CHAR_UUID);
+          imuChar.addEventListener('characteristicvaluechanged', (e) => forward('imu', e.target.value));
+        } catch (_) { imuChar = null; }
+        imuOn = false;   // refreshSource() subscribes once the link is up
 
         lastSeq16 = null;
         unwrappedSeq = 0;
@@ -5048,11 +5055,17 @@
         load() { if (!this.frame.getAttribute('src')) this.frame.src = this.src; },
         post(msg, transfer) { if (this.ready) this.frame.contentWindow.postMessage(msg, '*', transfer || []); }
       }));
+    function imuWant() {           // the wand and the air mouse point at 100 Hz on the gyro; nobody else needs the traffic
+      const want = !!imuChar && isBleConnected && ['spells', 'mouse'].includes(document.querySelector('.page:not([hidden])')?.dataset.page);
+      if (want === imuOn) return;
+      imuOn = want;
+      imuChar[want ? 'startNotifications' : 'stopNotifications']().catch(() => { imuOn = false; });
+    }
     const shownFrame = () => frames.find(f => f.ready && !f.frame.closest('[hidden]'));
-    function forward(kind, dv) {   // copy: the 20 bytes leave this page
+    function forward(kind, dv) {   // copy: the bytes leave this page
       const f = shownFrame();
       if (!f) return;
-      const buf = new Uint8Array(dv.buffer, dv.byteOffset, 20).slice().buffer;
+      const buf = new Uint8Array(dv.buffer, dv.byteOffset, kind === 'imu' ? dv.byteLength : 20).slice().buffer;
       f.post({ vbt: kind, buf }, [buf]);
     }
     function linkMsg() {
@@ -5093,6 +5106,7 @@
         rail.querySelector('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'center', behavior: animate ? 'smooth' : 'auto' });
         if (animate) window.scrollTo({ top: 0 });
         for (const f of frames) { if (f.page === id) f.load(); f.post({ vbt: 'vis', on: f.page === id }); }
+        imuWant();
         if (id === 'usb') { drawSpark(); drawCal(); }
       };
       if (animate && document.startViewTransition && !reduceMotion.matches) document.startViewTransition(swap);
@@ -5136,6 +5150,7 @@
       p.textContent = src ? 'На живо, ' + src : 'Демо серия';
       p.className = 'pill ' + (src ? 'ok' : 'info');
       for (const f of frames) f.post(linkMsg());
+      imuWant();
       if (src !== lastSrc) { lastSrc = src; bloom.reset(); }
     }
     $('btnConnect').addEventListener('click', () => { root.dataset.ble = 'busy'; });

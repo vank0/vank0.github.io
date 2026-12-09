@@ -10,6 +10,8 @@ const LS = typeof localStorage !== 'undefined' ? localStorage : null;
 const SVC = '76627400-1fb5-459e-8fcc-c5c9c331914b';
 const SAMPLE = '76627401-1fb5-459e-8fcc-c5c9c331914b';
 const SENSORS = '76627409-1fb5-459e-8fcc-c5c9c331914b';   // v2.0: taps live here
+const IMU = '76627403-1fb5-459e-8fcc-c5c9c331914b';       // v1.4: the gyro at 100 Hz while subscribed
+const now = () => performance.now();
 export const EMBED = typeof window !== 'undefined' && window.parent !== window;
 
 // ---------- the 20-byte sample (firmware header: seq, ms, dist, linAccZ, qx qy qz, signal, status, flags, roi) ----------
@@ -24,6 +26,13 @@ export function decodeSample(dv) {
 }
 
 // Where the laser points: body +Z in the world frame. Z is up (Mahony 6-DOF, no magnetometer, so yaw drifts slowly).
+const qmul = (a, b) => [a[0] * b[0] - a[1] * b[1] - a[2] * b[2] - a[3] * b[3], a[0] * b[1] + a[1] * b[0] + a[2] * b[3] - a[3] * b[2],
+  a[0] * b[2] - a[1] * b[3] + a[2] * b[0] + a[3] * b[1], a[0] * b[3] + a[1] * b[2] - a[2] * b[1] + a[3] * b[0]];
+// q turned by the body rate w (deg/s) for dt seconds
+function spun(q, [gx, gy, gz], dt) {
+  const h = dt / DEG / 2, r = qmul(q, [1, gx * h, gy * h, gz * h]), n = Math.hypot(...r);
+  return r.map(v => v / n);
+}
 export function laserAngles([w, x, y, z]) {
   const lx = 2 * (x * z + w * y), ly = 2 * (y * z - w * x), lz = 1 - 2 * (x * x + y * y);
   return { yaw: Math.atan2(ly, lx) * DEG, pitch: Math.asin(clamp(lz, -1, 1)) * DEG };
@@ -61,6 +70,7 @@ export class Wand {
     this.listeners = [];
     this.recenter();
     this.dist = null; this.hz = 0; this.stamps = [];
+    this.gyro = []; this.hist = []; this.imuAt = -1e9; this.qCur = null; this.tCur = 0; this.ref = null;   // 100 Hz gyro between quaternions
   }
   save() {
     LS?.setItem(this.spanKey, this.span);
@@ -74,32 +84,85 @@ export class Wand {
   }
   feedSample(dv) {
     if (dv.byteLength < 20) return;
-    const s = decodeSample(dv), now = typeof performance !== 'undefined' ? performance.now() : 0;
-    this.stamps.push(now);
-    while (this.stamps.length && now - this.stamps[0] > 1000) this.stamps.shift();
-    this.hz = this.stamps.length;
+    const s = decodeSample(dv), t = s.ms / 1000;
     this.dist = s.dist;
-    const { yaw, pitch } = laserAngles(s.q);
-    if (this.yaw0 == null) { this.yaw0 = yaw; this.pitch0 = pitch; }
-    let ax = wrap180(yaw - this.yaw0), ay = pitch - this.pitch0;
-    const hx = this.span / 2, hy = hx * this.aspect;
-    if (!this.hold && this.speed < 60) {
-      if (Math.abs(ax) > hx) { this.yaw0 = wrap180(this.yaw0 + Math.sign(ax) * (Math.abs(ax) - hx)); ax = Math.sign(ax) * hx; }
-      if (Math.abs(ay) > hy) { this.pitch0 += Math.sign(ay) * (Math.abs(ay) - hy); ay = Math.sign(ay) * hy; }
+    if (now() - this.imuAt < 300) {   // the gyro drives the pointer; the fused quaternion only takes out its drift
+      if (this.qCur && t <= this.tCur) this.correct(this.attAt(t), s.q, t);
+      else this.ref = [t, s.q];                   // the gyro is not there yet
+      return;
     }
-    const t = s.ms / 1000;
     const dt = this.t == null ? 0.02 : clamp(t - this.t, 0.002, 0.2);
     const roll = this.q ? rollRate(this.q, s.q, dt) : 0;
     this.q = s.q;
+    this.pose(t, s.q, roll);
+  }
+  // [seq u16, t_ms u32, n u8, dt_ms u8, n x (accel x y z mg, gyro x y z 0.1 dps)], body = laser frame, same clock as samples
+  feedImu(dv) {
+    if (dv.byteLength < 20) return;
+    this.imuAt = now();
+    const t0 = dv.getUint32(2, true) / 1000, dt = dv.getUint8(7) / 1000;
+    for (let i = 0; i < dv.getUint8(6) && 20 + 12 * i <= dv.byteLength; i++) {
+      const o = 8 + 12 * i, t = t0 + (i ? dt : 0);
+      const w = [dv.getInt16(o + 6, true) / 10, dv.getInt16(o + 8, true) / 10, dv.getInt16(o + 10, true) / 10];
+      this.gyro.push([t, w]);
+      if (this.ref && t >= this.ref[0]) {
+        const [tr, qF] = this.ref; this.ref = null;
+        if (!this.qCur) this.snap(tr, qF);
+        else if (tr > this.tCur) this.correct(spun(this.qCur, w, tr - this.tCur), qF, tr);
+      }
+      if (this.qCur && t > this.tCur) { this.spin(t, w); this.pose(t, this.qCur, w[2]); }   // body Z = the laser: gz is the twist
+    }
+    while (this.gyro.length > 30) this.gyro.shift();
+  }
+  spin(t, w) {                     // trapezoid: the mean of this rate and the last one over the step
+    const m = this.wLast ? w.map((v, i) => (v + this.wLast[i]) / 2) : w;
+    this.qCur = spun(this.qCur, m, Math.min(t - this.tCur, 0.05)); this.tCur = t; this.wLast = w;
+    this.hist.push([t, this.qCur]); if (this.hist.length > 30) this.hist.shift();
+  }
+  attAt(t) {                       // our attitude at t: the last state before it, turned on by the next gyro rate
+    let i = this.hist.length - 1;
+    while (i > 0 && this.hist[i][0] > t) i--;
+    const [ti, q] = this.hist[i] || [this.tCur, this.qCur], next = this.gyro.find(([tg]) => tg > ti);
+    return next && t > ti ? spun(q, next[1], t - ti) : q;
+  }
+  // Mahony's accelerometer pulls the fused tilt around mid-gesture (kp 2.2, ~1 deg per packet in a flick):
+  // take 8% of the difference per packet, enough to cancel the gyro's leftover bias, too little to show the pull
+  correct(qInt, qF, t) {
+    let e = qmul([qInt[0], -qInt[1], -qInt[2], -qInt[3]], qF);
+    if (e[0] < 0) e = e.map(v => -v);
+    if (e[0] < Math.cos(5 / DEG)) return this.snap(t, qF);   // over 10 deg apart: a gap or a recenter, start over
+    const k = 0.08, q = qmul(this.qCur, [1, k * e[1], k * e[2], k * e[3]]), n = Math.hypot(...q);
+    this.qCur = q.map(v => v / n);
+  }
+  snap(t, qF) {
+    this.qCur = qF; this.tCur = t; this.hist = [[t, qF]];
+    for (const [tg, w] of this.gyro) if (tg > t) this.spin(tg, w);
+  }
+  pose(t, q, roll) {
+    const n = now();
+    this.stamps.push(n);
+    while (this.stamps.length && n - this.stamps[0] > 1000) this.stamps.shift();
+    this.hz = this.stamps.length;
+    const { yaw, pitch } = laserAngles(q);
+    if (this.yaw0 == null) { this.yaw0 = yaw; this.pitch0 = pitch; }
+    let ax = wrap180(yaw - this.yaw0), ay = pitch - this.pitch0, sx = 0, sy = 0;
+    const hx = this.span / 2, hy = hx * this.aspect;
+    if (!this.hold && this.speed < 60) {
+      if (Math.abs(ax) > hx) { sx = Math.sign(ax) * (Math.abs(ax) - hx); this.yaw0 = wrap180(this.yaw0 + sx); ax -= sx; }
+      if (Math.abs(ay) > hy) { sy = Math.sign(ay) * (Math.abs(ay) - hy); this.pitch0 += sy; ay -= sy; }
+    }
     // turning left raises yaw and moves the cursor left; pointing up raises pitch and moves it up
-    this.move(t, (this.flipX ? 1 : -1) * ax, (this.flipY ? 1 : -1) * ay, roll);
+    const kx = this.flipX ? 1 : -1, ky = this.flipY ? 1 : -1;
+    this.move(t, kx * ax, ky * ay, roll, -kx * sx, -ky * sy);
   }
   feedMouse(px, py, w, h, t) {    // stage pixels, seconds: no wand, the mouse stands in
     const k = this.span / w;
     this.move(t, (px - w / 2) * k, (py - h / 2) * k, 0);
   }
-  move(t, x, y, roll) {
+  move(t, x, y, roll, sx = 0, sy = 0) {   // s: the centre was dragged by this much, which is no motion
     if (this.t == null) { this.x = x; this.y = y; this.vx = this.vy = this.speed = 0; }
+    this.x += sx; this.y += sy;
+    if (this.fX.x != null) { this.fX.x += sx; this.fY.x += sy; }
     const dt = this.t == null ? 0.02 : clamp(t - this.t, 0.002, 0.2);
     this.vx = (x - this.x) / dt; this.vy = (y - this.y) / dt;
     this.speed = Math.hypot(this.vx, this.vy);
@@ -128,6 +191,7 @@ export function listen(wand, { onLink = () => {}, onTap = () => {}, onVis = () =
       if (e.source !== window.parent || !e.data) return;
       const m = e.data;
       if (m.vbt === 'sample') wand.feedSample(new DataView(m.buf));
+      else if (m.vbt === 'imu') wand.feedImu(new DataView(m.buf));
       else if (m.vbt === 'sensors') sensors(new DataView(m.buf));
       else if (m.vbt === 'link') onLink(m.on, m.name);
       else if (m.vbt === 'vis') onVis(m.on);
@@ -146,6 +210,11 @@ export function listen(wand, { onLink = () => {}, onTap = () => {}, onVis = () =
         sc.addEventListener('characteristicvaluechanged', e => sensors(e.target.value));
         await sc.startNotifications();
       } catch (_) {}             // ponytail: firmware before v2.0 has no taps; pointing still works
+      try {
+        const ic = await svc.getCharacteristic(IMU);
+        ic.addEventListener('characteristicvaluechanged', e => wand.feedImu(e.target.value));
+        await ic.startNotifications();
+      } catch (_) {}             // before v1.4: the quaternion alone, 28-50 Hz
       wand.recenter();
       onLink(true, 'BLE: ' + (dev.name || 'Fortivs-VBT'));
       return dev;
@@ -220,6 +289,24 @@ const TPL = Object.fromEntries(Object.entries(GLYPHS).map(([k, g]) => {
   return [k, out.flatMap(p => [p, p.slice().reverse()]).map(p => { const f = normalize(p); return [f, dirs(f), ends(f)]; })];
 }));
 
+// Your own way of drawing each glyph (spells.html, "Научи пръчката"): up to 3 strokes a glyph, kept in this browser
+const MINE_KEY = 'vbt.wand.mine';
+let mineRaw = {}, mineTpl = {};
+function useMine(m) {
+  mineRaw = m;
+  mineTpl = Object.fromEntries(Object.entries(m).map(([g, list]) => [g, list.map(f => [f, dirs(f), ends(f)])]));
+}
+try { useMine(JSON.parse(LS?.getItem(MINE_KEY) || '{}')); } catch (_) { useMine({}); }
+export const mine = () => mineRaw;   // glyph -> [normalized strokes]
+// strokes: raw [[x, y], ...] in any units; none = forget that glyph; learn() = forget them all
+export function learn(g, strokes) {
+  const m = g ? { ...mineRaw } : {};
+  if (g && strokes) m[g] = strokes.map(st => normalize(resample(st)).map(([x, y]) => [+x.toFixed(3), +y.toFixed(3)]));
+  else if (g) delete m[g];
+  useMine(m);
+  LS?.setItem(MINE_KEY, JSON.stringify(m));
+}
+
 // A slice of the stroke between two fractions of its length (cuts the lead-in to the start point)
 function slice(pts, a, b) {
   const cum = [0];
@@ -233,7 +320,8 @@ export const SCORE_D = 0.3;   // mean distance (shape units) that alone scores z
 export const DIR_K = 0.35;    // weight of the travel-direction gap
 export const GAP_K = 0.5;     // weight of open vs closed
 // stroke: [[x, y], ...] in any units, y down. Returns [{ glyph, score 0..1 }] best first.
-export function recognize(stroke, only) {
+// yours = false: the book's shapes only (how training checks a stroke is the right glyph at all)
+export function recognize(stroke, only, yours = true) {
   if (stroke.length < 5 || pathLen(stroke) === 0) return [];
   const cands = [];
   for (const a of [0, .1, .2, .3]) for (const b of [0, .1]) {
@@ -246,7 +334,8 @@ export function recognize(stroke, only) {
   for (const [g, tpls] of Object.entries(TPL)) {
     if (only && !only.includes(g)) continue;
     let best = 0;
-    for (const c of cands) for (const [t, td, tg] of tpls)
+    const all = yours && mineTpl[g] ? tpls.concat(mineTpl[g]) : tpls;
+    for (const c of cands) for (const [t, td, tg] of all)
       best = Math.max(best, 1 - meanDist(c.pts, t) / SCORE_D - dirGap(c.dir, td) * DIR_K - Math.abs(c.gap - tg) * GAP_K - c.pen);
     res.push({ glyph: g, score: clamp(best, 0, 1) });
   }
@@ -270,7 +359,7 @@ export class AirGestures {
   constructor(emit) { this.emit = emit; this.reset(); }
   reset() {
     this.pt = null; this.burst = null; this.calm = false; this.calmT0 = this.calmT1 = -1;
-    this.lastFlick = null; this.head = null; this.turn = 0; this.turnT0 = 0; this.slowT = null; this.knob = 0;
+    this.lastFlick = null; this.head = null; this.hx = null; this.turn = 0; this.turnT0 = 0; this.slowT = null; this.knob = 0;
     this.dists = []; this.pushRef = 0; this.twistRef = 0; this.sp = 0;
   }
   feed(t, x, y, roll = 0) {
@@ -286,26 +375,33 @@ export class AirGestures {
     }
 
     // ---- circle: the heading keeps turning one way; after ~1 turn it becomes a knob ----
+    // heading over each 1 deg of travel, not each sample: 30, 50 and 100 Hz see the same turns, jitter can't flip them
     if (sp > 30) {
-      const h = Math.atan2(vy, vx) * DEG;
-      let d = 0;
-      if (this.head != null) {
-        d = wrap180(h - this.head);
-        if (Math.abs(d) > 75) { this.turn = 0; this.turnT0 = t; d = 0; }          // a sharp reversal is no circle
-        else if (!this.knob && this.turn * d < 0 && Math.abs(this.turn) < 120) { this.turn = 0; this.turnT0 = t; }
-        this.turn += d;
-      } else this.turnT0 = t;
-      this.head = h; this.slowT = null;
-      if (!this.knob && t - this.turnT0 > 3) { this.turn = 0; this.turnT0 = t; }
-      if (!this.knob && Math.abs(this.turn) >= 320) {
-        this.knob = Math.sign(this.turn);
-        this.burst = null;
-        this.emit({ type: 'circle', dir: this.knob > 0 ? 'cw' : 'ccw', delta: this.turn, start: true });
-      } else if (this.knob && d) this.emit({ type: 'circle', dir: d > 0 ? 'cw' : 'ccw', delta: d });
+      if (this.hx == null) { this.hx = x; this.hy = y; }
+      const hx = x - this.hx, hy = y - this.hy;
+      if (Math.hypot(hx, hy) >= 1) {
+        const h = Math.atan2(hy, hx) * DEG;
+        this.hx = x; this.hy = y;
+        let d = 0;
+        if (this.head != null) {
+          d = wrap180(h - this.head);
+          if (Math.abs(d) > 75) { this.turn = 0; this.turnT0 = t; d = 0; }          // a sharp reversal is no circle
+          else if (!this.knob && this.turn * d < 0 && Math.abs(d) > 8 && Math.abs(this.turn) < 120) { this.turn = 0; this.turnT0 = t; }
+          this.turn += d;
+        } else this.turnT0 = t;
+        this.head = h;
+        if (!this.knob && t - this.turnT0 > 3) { this.turn = 0; this.turnT0 = t; }
+        if (!this.knob && Math.abs(this.turn) >= 320) {
+          this.knob = Math.sign(this.turn);
+          this.burst = null;
+          this.emit({ type: 'circle', dir: this.knob > 0 ? 'cw' : 'ccw', delta: this.turn, start: true });
+        } else if (this.knob && d) this.emit({ type: 'circle', dir: d > 0 ? 'cw' : 'ccw', delta: d });
+      }
+      this.slowT = null;
     } else {
       if (this.slowT == null) this.slowT = t;
       if (t - this.slowT > 0.25) {
-        this.head = null; this.turn = 0;
+        this.head = null; this.turn = 0; this.hx = null;
         if (this.knob) { this.knob = 0; this.emit({ type: 'circleEnd' }); }
       }
     }
