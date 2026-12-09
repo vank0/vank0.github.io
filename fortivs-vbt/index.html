@@ -1894,13 +1894,13 @@
       lastY: 0
     };
 
-    // The case is compact v7.0 from cad/compact_v70_stl, packed by tools/make_twin_model.py (laser axis at x = y = 0).
+    // The case is mini v8.1 from cad/mini_v80_stl, packed by tools/make_twin_model.py in the laser frame that firmware
+    // v2.7 sends its quaternion in: +Z the laser, +X away from the USB-C, +Y toward the bottom (laser axis at x = y = 0).
     // WebGL draws it with a depth buffer into an offscreen canvas that is composited between the beam and the axes.
-    const TWIN_SCALE = 0.0085;    // display units per mm: the 52.5 mm case is drawn ~8.5× life size next to a beam in metres
-    const TWIN_YAW = Math.PI;     // ponytail: USB-C on body +X as in the old twin; turn in π/2 steps if a real tilt test disagrees
-    const TWIN_TOP = 13.05 * TWIN_SCALE;                   // top face (the case is 26.1 mm high, centred on z = 0)
-    const TWIN_CHIP_Z = (21.8 - 13.05) * TWIN_SCALE;       // VL53L1X chip under the laser window
-    const TWIN_LED = [(27.31 - 3.4) * TWIN_SCALE, (18.6 - 24.4) * TWIN_SCALE, TWIN_TOP];   // XIAO user LED hole, after the yaw
+    const TWIN_SCALE = 0.0085;    // display units per mm: the 49.3 mm case is drawn ~8.5× life size next to a beam in metres
+    const TWIN_TOP = 24.65 * TWIN_SCALE;                   // laser end face (the case is 49.3 mm long, centred on z = 0)
+    const TWIN_CHIP_Z = 21.65 * TWIN_SCALE;                // VL53L1X chip behind the laser window
+    const TWIN_LED = [-11.18 * TWIN_SCALE, -10.76 * TWIN_SCALE, 12.48 * TWIN_SCALE];   // the CHG/RGB slot in the lid
     const TWIN_PARTS = ['dTray', 'dCap', 'dShutter', 'dGlass', 'dPcb', 'dChip'];
     const twin = { gl: null };
 
@@ -1912,8 +1912,8 @@
       const V = new Int16Array(buf, 8, nv * 3);
       const T = new Uint16Array(buf, 8 + nv * 6, nt * 3);
       const P = new Uint8Array(buf, 8 + nv * 6 + nt * 6, nt);
-      const cy = Math.cos(TWIN_YAW), sy = Math.sin(TWIN_YAW), k = TWIN_SCALE / 100;
-      const vtx = i => { const x = V[i * 3] * k, y = V[i * 3 + 1] * k; return [cy * x - sy * y, sy * x + cy * y, V[i * 3 + 2] * k]; };
+      const k = TWIN_SCALE / 100;
+      const vtx = i => [V[i * 3] * k, V[i * 3 + 1] * k, V[i * 3 + 2] * k];
       const data = new Float32Array(nt * 3 * 7);   // flat shading: every triangle gets its own 3 vertices (pos, normal, part)
       for (let t = 0, o = 0; t < nt; t++) {
         const a = vtx(T[t * 3]), b = vtx(T[t * 3 + 1]), c = vtx(T[t * 3 + 2]);
@@ -1954,7 +1954,7 @@
       twin.n = nt * 3;
       twin.gl = gl;
     }
-    fetch('models/twin_compact_v70.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
+    fetch('models/twin_mini_v81.bin').then(r => r.ok ? r.arrayBuffer() : Promise.reject(r.status))
       .then(twinInit).catch(e => console.warn('twin model:', e));
 
     // Draws the case into ctx (CSS pixels W × H); false until the model is in.
@@ -2179,20 +2179,19 @@
         }
       }
 
-      // 4. The case (compact v7.0), then the laser and the user LED glowing through their holes when the top faces us
+      // 4. The case (mini v8.1), then the laser and the user LED glowing through their holes when their face is toward us
       const lightDir = vecNorm([0.5, -0.4, 0.85]);
       if (twinDraw(ctx, W, H, R, camPos, right, up, fwd, focal, lightDir)) {
-        const topN = mulMat3Vec(R, [0, 0, 1]);
-        const glow = (local, rgb, r) => {
+        const glow = (local, normal, rgb, r) => {
           const w = mulMat3Vec(R, local), p = proj(w);
-          if (!p || vecDot(topN, vecNorm(vecSub(camPos, w))) < 0.3) return;
+          if (!p || vecDot(mulMat3Vec(R, normal), vecNorm(vecSub(camPos, w))) < 0.3) return;
           const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3);
           g.addColorStop(0, `rgba(${rgb}, 0.95)`); g.addColorStop(0.35, `rgba(${rgb}, 0.45)`); g.addColorStop(1, `rgba(${rgb}, 0)`);
           ctx.fillStyle = g;
           ctx.beginPath(); ctx.arc(p.x, p.y, r * 3, 0, Math.PI * 2); ctx.fill();
         };
-        glow([0, 0, TWIN_CHIP_Z], beamRgb, 3.5);
-        glow(TWIN_LED, liveOn() ? C.green : C.sky, 2.6);
+        glow([0, 0, TWIN_CHIP_Z], [0, 0, 1], beamRgb, 3.5);                 // out of the laser end
+        glow(TWIN_LED, [0, -1, 0], liveOn() ? C.green : C.sky, 2.6);       // out of the lid (the body's -Y)
       }
 
       // 5. Local Sensor Axes (+X red, +Y green, +Z cyan)
@@ -4712,12 +4711,12 @@
     // ---- v2.0: XIAO Sense extras (2x Temp, 6D, 1x..4x Tap, SigMot, Pedo, Voice KWS, NFC) ----
     const KWS_WORDS = ['START', 'STOP', 'GO', 'NEXT', 'REST'];
     const D6D_LABELS = {
-      32: '+Z · Лазер нагоре',
+      32: '+Z · Лазер нагоре',      // firmware v2.7 sends 6D in the laser frame
       16: '−Z · Лазер надолу',
-       8: '+Y · Дясно нагоре',
-       4: '−Y · Ляво нагоре',
-       2: '+X · USB нагоре',
-       1: '−X · USB надолу'
+       8: '+Y · Дисплей надолу',
+       4: '−Y · Дисплей нагоре',
+       2: '+X · USB надолу',
+       1: '−X · USB нагоре'
     };
     const TAP_LABELS = { 1: '1× Единично', 2: '2× Двойно', 3: '3× Тройно', 4: '4× Четворно' };
 
