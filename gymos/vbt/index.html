@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en" data-spaces>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+    <link rel="apple-touch-icon" href="../apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0e15" />
+    <title>FORTIVS VBT сензор — скоростта на всяко повторение</title>
+    <!-- The sensor's own page (spec 2026-12-10-vbt-page-design §5): ads and shared
+         links land here, so it has its own preview. Bulgarian first, as index.html.
+         Absolute URLs: chat apps don't resolve relative ones. The image is a JPEG,
+         which the service worker does not precache. -->
+    <meta name="description" content="FORTIVS VBT-1: малък сензор, който лепва на стека с тежести и показва скоростта на всяко повторение още докато вдигаш. Работи с FORTIVS Gladiator. A small sensor that shows the speed of every rep while you lift." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="FORTIVS Gladiator" />
+    <meta property="og:locale" content="bg_BG" />
+    <meta property="og:title" content="Скоростта на всяко повторение. — FORTIVS VBT сензор" />
+    <meta property="og:description" content="Малък сензор, който лепва на стека с тежести. Мери колко бързо вдигаш, показва го още докато вдигаш и го записва във FORTIVS Gladiator." />
+    <meta property="og:url" content="https://vank0.github.io/gymos/vbt/" />
+    <meta property="og:image" content="https://vank0.github.io/gymos/og-vbt.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Сензорът FORTIVS VBT-1 в тъмно студио, на екранчето му свети FORTIVS." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      // Pre-paint theme and language, as in index.html.
+      (function () {
+        try {
+          var m = localStorage.getItem("gymlog.theme.v1");
+          var t = m === "light" || m === "dark" ? m
+            : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+          document.documentElement.setAttribute("data-theme", t);
+          var l = localStorage.getItem("gymlog.locale.v1");
+          document.documentElement.setAttribute("lang", l === "bg" ? "bg" : "en");
+        } catch (e) {}
+      })();
+    </script>
+    <script type="module" crossorigin src="../assets/vbt-bxCWu5oO.js"></script>
+    <link rel="modulepreload" crossorigin href="../assets/rolldown-runtime-hePW80VL.js">
+    <link rel="modulepreload" crossorigin href="../assets/modulepreload-polyfill-P2Xu9kJm.js">
+    <link rel="modulepreload" crossorigin href="../assets/react-D7Gq2U9M.js">
+    <link rel="modulepreload" crossorigin href="../assets/supabase-DWuhtgaR.js">
+    <link rel="modulepreload" crossorigin href="../assets/gymos-gMp0gfFC.js">
+    <link rel="modulepreload" crossorigin href="../assets/siteEvents-BAWyZsbt.js">
+    <link rel="modulepreload" crossorigin href="../assets/theme-BOpTrt6D.js">
+    <link rel="modulepreload" crossorigin href="../assets/ThemeToggle-DG6VcMUL.js">
+    <link rel="modulepreload" crossorigin href="../assets/Showcase.module-DnBpUiQR.js">
+    <link rel="modulepreload" crossorigin href="../assets/WaitlistSheet-Oj9XMFpo.js">
+    <link rel="stylesheet" crossorigin href="../assets/gymos-BnFddcrU.css">
+    <link rel="stylesheet" crossorigin href="../assets/Showcase-BS5Rkt69.css">
+    <link rel="stylesheet" crossorigin href="../assets/vbt-C4aVXk9A.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
