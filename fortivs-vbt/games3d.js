@@ -6,7 +6,13 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
 
-const $ = id => document.getElementById(id);
+// Lives in a shadow root on index.html#games, which owns the link (Bluetooth or USB) and calls onHost.
+const host = document.getElementById('gamesHost'), root = host.shadowRoot;
+const $ = id => root.getElementById(id);
+{ // the frame follows the page's light/dark theme; the 3D stage stays a dark screen
+  const sync = () => host.classList.toggle('light', document.documentElement.dataset.theme !== 'dark');
+  sync(); new MutationObserver(sync).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+}
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rand = (a, b) => a + Math.random() * (b - a);
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -113,6 +119,7 @@ const chargeOff = () => {
   sim.burst = { t: 0, dur: 0.3, pa: sim.charge * 14, pw: sim.charge * simW };
 };
 addEventListener('keydown', e => {
+  if (embedHidden || e.composedPath()[0].closest?.('input, textarea')) return;   // the page is shared: only while #games is shown
   if (e.code === 'Space') { e.preventDefault(); chargeOn(); }
   if (e.code === 'Enter' && active && !$('ov').hidden) start();
 });
@@ -138,54 +145,14 @@ function simTick(dt) {
   feed(a, w, dt);
 }
 
-// ---------- BLE ----------
-const VBT_SERVICE_UUID = '76627400-1fb5-459e-8fcc-c5c9c331914b';
-const VBT_SAMPLE_CHAR_UUID = '76627401-1fb5-459e-8fcc-c5c9c331914b';
-let bleDevice = null;
-// Inside index.html (#games) the page owns the connection, Bluetooth or USB, and forwards samples here
-const EMBED = window.parent !== window;
+// ---------- link: index.html forwards Bluetooth or USB samples ----------
 let linkName = '', embedHidden = false;
-if (!navigator.bluetooth) { $('unsupportedBanner').style.display = 'block'; $('btnConnect').disabled = true; }
-
 function setBle(on) {
   inp.ble = on; inp.lastTs = null; inp.prevQ = null;
-  $('btnConnect').disabled = on || !navigator.bluetooth;
-  $('btnDisconnect').disabled = !on;
-  $('pSrc').textContent = on ? (linkName || 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT')) : 'Симулация';
+  $('pSrc').textContent = on ? linkName : 'Симулация';
   $('pSrc').className = 'pill ' + (on ? 'ok' : 'warn');
-  if (!on) showBatt(null, false);
   if (active) showOverlay(state === 'over' ? lastResult : undefined);
 }
-let battPct = null, battChg = false;
-function showBatt(pct = battPct, chg = battChg) {
-  battPct = pct; battChg = chg;
-  const t = pct == null ? 'батерия —' : `батерия ${pct}%${chg ? ' · зарежда' : ''}`;
-  if ($('pBatt').textContent === t) return; // called at 50 Hz from onSample
-  $('pBatt').textContent = t;
-  $('pBatt').className = 'pill' + (chg ? ' ok' : pct != null && pct <= 15 ? ' warn' : '');
-}
-$('btnConnect').onclick = async () => {
-  try {
-    bleDevice = await navigator.bluetooth.requestDevice({
-      filters: [{ services: [VBT_SERVICE_UUID] }],
-      optionalServices: ['battery_service']
-    });
-    bleDevice.addEventListener('gattserverdisconnected', () => setBle(false));
-    const server = await bleDevice.gatt.connect();
-    const ch = await (await server.getPrimaryService(VBT_SERVICE_UUID)).getCharacteristic(VBT_SAMPLE_CHAR_UUID);
-    await ch.startNotifications();
-    ch.addEventListener('characteristicvaluechanged', onSample);
-    try { // standard Battery Service 0x180F: read once, then firmware notifies every 30 s
-      const bc = await (await server.getPrimaryService('battery_service')).getCharacteristic('battery_level');
-      showBatt((await bc.readValue()).getUint8(0));
-      await bc.startNotifications();
-      bc.addEventListener('characteristicvaluechanged', e => showBatt(e.target.value.getUint8(0)));
-    } catch (_) {} // ponytail: battery optional; firmware without 0x180F still connects
-    setBle(true);
-    calibrate();
-  } catch (err) { $('pSrc').textContent = 'Грешка: ' + (err.message || err); }
-};
-$('btnDisconnect').onclick = () => bleDevice && bleDevice.gatt.connected && bleDevice.gatt.disconnect();
 
 function onSample(e) {
   const dv = e.target.value;
@@ -194,7 +161,6 @@ function onSample(e) {
   const qx = dv.getInt16(10, true) / 32767, qy = dv.getInt16(12, true) / 32767, qz = dv.getInt16(14, true) / 32767;
   const qw = Math.sqrt(Math.max(0, 1 - qx * qx - qy * qy - qz * qz));
   const flags = dv.getUint8(18);
-  if (((flags & 0x80) !== 0) !== battChg) showBatt(undefined, !battChg); // bit7 = charging
   const now = performance.now();
   inp.hz.push(now);
   const dt = inp.lastTs == null ? 0.02 : clamp((ts - inp.lastTs) / 1000, 0.001, 0.1);
@@ -221,16 +187,10 @@ function onSample(e) {
   feed(inp.acc, inp.w, dt);
 }
 
-if (EMBED) {
-  addEventListener('message', e => {
-    if (e.source !== window.parent || !e.data) return;
-    const m = e.data;
-    if (m.vbt === 'sample') onSample({ target: { value: new DataView(m.buf) } });
-    else if (m.vbt === 'link') { const was = inp.ble; linkName = m.name; setBle(m.on); if (m.on && !was) calibrate(); }
-    else if (m.vbt === 'vis') embedHidden = !m.on;
-  });
-  const wrap = document.querySelector('.wrap');
-  new ResizeObserver(() => window.parent.postMessage({ vbt: 'h', h: wrap.offsetHeight + 28 }, '*')).observe(wrap);
+export function onHost(m) {
+  if (m.vbt === 'sample') onSample({ target: { value: m.dv } });
+  else if (m.vbt === 'link') { const was = inp.ble; linkName = m.name; setBle(m.on); if (m.on && !was) calibrate(); }
+  else if (m.vbt === 'vis') embedHidden = !m.on;
 }
 
 function feed(a, w, dt) { if (state === 'play' && active && active.feed) active.feed(a, w, dt); }

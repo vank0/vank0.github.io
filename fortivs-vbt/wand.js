@@ -1,5 +1,5 @@
 // Fortivs-VBT as a wand: the laser (body +Z) points at the screen.
-// Shared by spells.html and airmouse.html. Nothing touches the DOM at import,
+// Shared by spells.js and airmouse.js. Nothing touches the DOM at import,
 // so tools/wand_selftest.mjs can load this file in Node.
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -7,12 +7,7 @@ export const wrap180 = a => ((a % 360) + 540) % 360 - 180;
 const DEG = 180 / Math.PI;
 const LS = typeof localStorage !== 'undefined' ? localStorage : null;
 
-const SVC = '76627400-1fb5-459e-8fcc-c5c9c331914b';
-const SAMPLE = '76627401-1fb5-459e-8fcc-c5c9c331914b';
-const SENSORS = '76627409-1fb5-459e-8fcc-c5c9c331914b';   // v2.0: taps live here
-const IMU = '76627403-1fb5-459e-8fcc-c5c9c331914b';       // v1.4: the gyro at 100 Hz while subscribed
 const now = () => performance.now();
-export const EMBED = typeof window !== 'undefined' && window.parent !== window;
 
 // ---------- the 20-byte sample (firmware header: seq, ms, dist, linAccZ, qx qy qz, signal, status, flags, roi) ----------
 export function decodeSample(dv) {
@@ -177,55 +172,21 @@ export class Wand {
   }
 }
 
-// ---------- where samples come from: the host page (index.html) or our own Bluetooth link ----------
+// ---------- where samples come from: index.html owns the link and calls the returned function ----------
 export function listen(wand, { onLink = () => {}, onTap = () => {}, onVis = () => {} } = {}) {
   let tapSeq = null;
-  const sensors = dv => {        // byte 6 = taps in the burst, byte 7 = burst counter
-    if (dv.byteLength < 20) return;
-    const seq = dv.getUint8(7);
-    if (tapSeq !== null && seq !== tapSeq) onTap(dv.getUint8(6));
-    tapSeq = seq;
-  };
-  if (EMBED) {
-    addEventListener('message', e => {
-      if (e.source !== window.parent || !e.data) return;
-      const m = e.data;
-      if (m.vbt === 'sample') wand.feedSample(new DataView(m.buf));
-      else if (m.vbt === 'imu') wand.feedImu(new DataView(m.buf));
-      else if (m.vbt === 'sensors') sensors(new DataView(m.buf));
-      else if (m.vbt === 'link') onLink(m.on, m.name);
-      else if (m.vbt === 'vis') onVis(m.on);
-    });
-  }
-  return {
-    async connect() {            // standalone tab only; inside index.html the page owns the link
-      const dev = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }] });
-      dev.addEventListener('gattserverdisconnected', () => onLink(false, ''));
-      const svc = await (await dev.gatt.connect()).getPrimaryService(SVC);
-      const ch = await svc.getCharacteristic(SAMPLE);
-      ch.addEventListener('characteristicvaluechanged', e => wand.feedSample(e.target.value));
-      await ch.startNotifications();
-      try {
-        const sc = await svc.getCharacteristic(SENSORS);
-        sc.addEventListener('characteristicvaluechanged', e => sensors(e.target.value));
-        await sc.startNotifications();
-      } catch (_) {}             // ponytail: firmware before v2.0 has no taps; pointing still works
-      try {
-        const ic = await svc.getCharacteristic(IMU);
-        ic.addEventListener('characteristicvaluechanged', e => wand.feedImu(e.target.value));
-        await ic.startNotifications();
-      } catch (_) {}             // before v1.4: the quaternion alone, 28-50 Hz
-      wand.recenter();
-      onLink(true, 'BLE: ' + (dev.name || 'Fortivs-VBT'));
-      return dev;
+  return m => {
+    if (m.vbt === 'sample') wand.feedSample(m.dv);
+    else if (m.vbt === 'imu') wand.feedImu(m.dv);
+    else if (m.vbt === 'sensors') {   // byte 6 = taps in the burst, byte 7 = burst counter
+      if (m.dv.byteLength < 20) return;
+      const seq = m.dv.getUint8(7);
+      if (tapSeq !== null && seq !== tapSeq) onTap(m.dv.getUint8(6));
+      tapSeq = seq;
     }
+    else if (m.vbt === 'link') onLink(m.on, m.name);
+    else if (m.vbt === 'vis') onVis(m.on);
   };
-}
-
-// The host sizes our iframe to the content
-export function reportHeight(el) {
-  if (!EMBED) return;
-  new ResizeObserver(() => window.parent.postMessage({ vbt: 'h', h: el.offsetHeight }, '*')).observe(el);
 }
 
 // =====================================================================
@@ -289,7 +250,7 @@ const TPL = Object.fromEntries(Object.entries(GLYPHS).map(([k, g]) => {
   return [k, out.flatMap(p => [p, p.slice().reverse()]).map(p => { const f = normalize(p); return [f, dirs(f), ends(f)]; })];
 }));
 
-// Your own way of drawing each glyph (spells.html, "Научи пръчката"): up to 3 strokes a glyph, kept in this browser
+// Your own way of drawing each glyph (spells.js, "Научи пръчката"): up to 3 strokes a glyph, kept in this browser
 const MINE_KEY = 'vbt.wand.mine';
 let mineRaw = {}, mineTpl = {};
 function useMine(m) {

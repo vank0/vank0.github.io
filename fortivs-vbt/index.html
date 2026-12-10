@@ -11,7 +11,13 @@
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&family=Unbounded:wght@500;600;700&family=JetBrains+Mono:wght@400;600&family=Cinzel+Decorative:wght@700;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet" />
+  <script type="importmap">
+    { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    } }
+  </script>
   <style>
     /* =====================================================================
        Fortivs-VBT-1 — neumorphic instrument panel.
@@ -247,6 +253,16 @@
     #tunnelCanvas { aspect-ratio: 880 / 280; min-height: 200px; touch-action: none; }
     #chart { aspect-ratio: 880 / 155; min-height: 120px; }
     #micCanvas { height: 120px; }
+    #levelCanvas { height: clamp(270px, 32vw, 380px); touch-action: none; cursor: crosshair; }
+    .lv-steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+    .lv-steps b { font-weight: 600; }
+    .lv-steps li.now { color: var(--ink); }
+    .lv-steps li.now::marker { color: var(--accent); font-weight: 700; }
+    .lv-steps li.done::marker { content: "✓  "; color: var(--green); }
+    .lv-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+    #lvMirrorFrame.portrait canvas { height: 240px; }
+    .lv-bar { height: 8px; border-radius: 4px; box-shadow: var(--press); overflow: hidden; }
+    .lv-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .2s var(--ease); }
 
     .banner {
       display: none; padding: 14px 18px; border-radius: 20px;
@@ -574,8 +590,7 @@
     #usbSpark { height: 70px; }
     #usbCalCanvas { height: 240px; }
 
-    .games-screen iframe { display: block; width: 100%; height: var(--gh, 860px); border: 0; border-radius: 14px; background: var(--screen); transition: height .35s var(--ease); }
-    .bare-frame { display: block; width: calc(100% + 36px); margin: -14px -18px 0; height: 900px; border: 0; background: transparent; transition: height .35s var(--ease); }
+    .game-host { min-height: 360px; }   /* the games draw into their own shadow roots (spells.js, airmouse.js, games3d.js) */
 
     /* ---------- toasts ---------- */
     .toasts { position: fixed; z-index: 60; right: 24px; bottom: 24px; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
@@ -659,6 +674,7 @@
       <a href="#tempo"><svg viewBox="0 0 24 24"><path d="M3 12c2.2-5.5 4.8-5.5 7 0s4.8 5.5 7 0 2.2-3 4-3"/><circle cx="10" cy="12" r="1.6"/></svg>Темпо</a>
       <a href="#space"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>3D</a>
       <a href="#sense"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>Сензори</a>
+      <a href="#level"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4"/><circle cx="13.5" cy="12" r="2"/><path d="M9 8v8M15 8v8"/></svg>Нивелир</a>
       <a href="#oled"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2.5"/><path d="M6.5 12h5M14.5 12h3"/></svg>Дисплей</a>
       <a href="#diag"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>Здраве</a>
       <a href="#usb"><svg viewBox="0 0 24 24"><path d="M12 2.5v13"/><path d="M9 5.5l3-3 3 3"/><circle cx="12" cy="18.5" r="2.5"/><path d="M12 12.5l-5-3v-2.5M12 10.5l5-2.5V6"/><rect x="5.6" y="5" width="2.8" height="2.4" rx=".5"/><circle cx="17" cy="5.2" r="1.3"/></svg>USB</a>
@@ -1147,6 +1163,57 @@
         </div>
       </section>
 
+      <!-- ============================== НИВЕЛИР ============================== -->
+      <section class="page" data-page="level" aria-label="Нивелир" hidden>
+        <div class="page-head">
+          <div>
+            <h2>Нивелир</h2>
+            <p>Устройството става либела (фърмуер v2.8). Легнало с дисплея нагоре показва мехурче в кръг, изправено на ръб показва тръбичка. Почукай 4× по кутията или го включи оттук: на дисплея и тук се вижда едно и също, до 0,1°.</p>
+          </div>
+          <span id="pLevel" class="pill">Демо</span>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <div class="row-between">
+              <div><h3 id="lvTitle">Кръгла либела</h3><p class="sub" id="lvHint">Без устройство: мишката е мехурчето, клик сменя кръгла и тръбна.</p></div>
+              <button class="btn btn-sm" id="btnLevelOn" disabled>Включи на устройството</button>
+            </div>
+            <div class="screen"><canvas id="levelCanvas"></canvas></div>
+            <dl class="stats">
+              <div><dt id="lvLblA">Ляво-дясно</dt><dd><span id="lvA">0,0°</span><small id="lvMmA"></small></dd></div>
+              <div><dt id="lvLblB">Близо-далеч</dt><dd><span id="lvB">0,0°</span><small id="lvMmB"></small></dd></div>
+            </dl>
+            <div class="mono" id="lvMeta">Нивелирано.</div>
+          </div>
+          <div class="lv-col">
+          <div class="card">
+            <div class="row-between">
+              <div><h3>На дисплея</h3><p class="sub" id="lvMirrorSub">Така изглежда нивелирът на 0,91″ дисплея.</p></div>
+            </div>
+            <div class="oled-frame" id="lvMirrorFrame"><canvas id="lvMirror" width="512" height="128"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <div><h3>Калибриране</h3><p class="sub">Сензорът сам греши с до един градус. Мериш два пъти на едно и също място, обърнат на 180°: наклонът на повърхността се съкращава и остава само грешката на сензора. Пази се във флаш паметта, за всяка страна поотделно.</p></div>
+              <span id="pLevelCal" class="pill">—</span>
+            </div>
+            <ol class="lv-steps" id="lvSteps">
+              <li data-s="1"><b>Първа точка.</b> Сложи го на твърда повърхност, опри ръба му в линия и натисни „Първа точка“ (или чукни 2×). Секунда не го мърдай.</li>
+              <li data-s="2"><b>Обърни го на 180°.</b> На същото място, с ръба в същата линия. Жироскопът проверява, че е точно половин оборот.</li>
+              <li data-s="3"><b>Втора точка.</b> Натисни „Втора точка“ или чукни 2×.</li>
+            </ol>
+            <div class="lv-bar"><i id="lvBar"></i></div>
+            <div class="mono" id="lvCalMsg">—</div>
+            <div class="controls">
+              <button class="btn btn-sm btn-primary" id="btnLevelCal" disabled>Първа точка</button>
+              <button class="btn btn-sm" id="btnLevelCancel" disabled>Откажи</button>
+              <button class="btn btn-sm" id="btnLevelForget" disabled>Забрави калибровката</button>
+            </div>
+          </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ============================== ЗДРАВЕ ============================== -->
       <section class="page" data-page="diag" aria-label="Здраве" hidden>
         <div class="page-head">
@@ -1315,9 +1382,153 @@
             <h2>Игри</h2>
             <p>Четиринадесет 3D игри, в които контролерът е сензорът. Ползват същата връзка като таблото, Bluetooth или USB; без връзка се играе с мишка и клавиатура.</p>
           </div>
-          <a class="btn btn-sm" href="games3d.html" target="_blank" rel="noopener">Отвори в нов раздел</a>
         </div>
-        <div class="screen games-screen"><iframe id="gamesFrame" title="3D игри с Fortivs-VBT-1" allow="fullscreen; autoplay"></iframe></div>
+        <div class="screen games-screen">
+        <div id="gamesHost" class="game-host"><template shadowrootmode="open">
+          <style>
+            :host {
+              display: block; padding: 14px; border-radius: 14px; background: var(--bg); color: var(--text); color-scheme: dark;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased;
+              --bg: #0b0f17; --card: #131a26; --border: #232f44; --text: #eef2f9; --muted: #8ea0bc;
+              --accent: #38bdf8; --green: #22c55e; --amber: #f59e0b; --red: #ef4444;
+            }
+            * { box-sizing: border-box; }
+            .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+            .btn { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 8px 13px; border-radius: 9px;
+              font-size: 0.84rem; font-weight: 600; cursor: pointer; white-space: nowrap; text-decoration: none;
+              display: inline-flex; align-items: center; gap: 7px; font-family: inherit; }
+            .btn:hover:not(:disabled) { border-color: var(--accent); }
+            .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+            .btn-primary { background: var(--accent); color: #06131f; border-color: var(--accent); }
+            .btn-sm { padding: 6px 10px; font-size: 0.78rem; border-radius: 7px; }
+            .btn svg { width: 16px; height: 16px; }
+            .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+            .pill { padding: 3px 9px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: #1e293b; color: var(--muted);
+              font-variant-numeric: tabular-nums; }
+            .pill.ok { background: rgba(34,197,94,.16); color: var(--green); }
+            .pill.warn { background: rgba(245,158,11,.16); color: var(--amber); }
+
+            #menu { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+            #menu[hidden], #play[hidden] { display: none; }
+            .gcard { display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: 14px; cursor: pointer; text-align: left;
+              background: linear-gradient(160deg, #162033, #0f1622); border: 1px solid var(--border); color: var(--text); font: inherit;
+              transition: border-color .15s, transform .15s; }
+            .gcard:hover { border-color: var(--accent); transform: translateY(-2px); }
+            .gcard svg { width: 34px; height: 34px; color: var(--accent); }
+            .gcard b { font-size: 0.98rem; }
+            .gcard .tag { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+            .gcard .rec { font-size: 0.76rem; color: var(--amber); font-variant-numeric: tabular-nums; min-height: 1em; }
+
+            #stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: #000;
+              border: 1px solid var(--border); touch-action: none; user-select: none; -webkit-user-select: none; }
+            #stage:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; border: 0; }
+            #stage canvas { width: 100%; height: 100%; display: block; }
+            #hud { position: absolute; left: 14px; top: 12px; padding: 8px 12px; border-radius: 10px; background: rgba(8,12,20,.55);
+              backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-size: 0.9rem; font-weight: 600; line-height: 1.5;
+              font-variant-numeric: tabular-nums; pointer-events: none; max-width: 60%; }
+            #hud:empty { display: none; }
+            #hud .big { font-size: 1.35rem; font-weight: 800; }
+            #hud .dim { color: #b8c4d8; font-weight: 500; font-size: 0.82rem; }
+            #hud .go { color: var(--green); }
+            .tr { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px; z-index: 2; }   /* above #ov, so "Всички игри" stays reachable */
+            .tr .btn { background: rgba(8,12,20,.6); backdrop-filter: blur(6px); }
+            #toast { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -50%); font-size: 2.2rem; font-weight: 900;
+              letter-spacing: -0.02em; text-shadow: 0 4px 24px rgba(0,0,0,.6); pointer-events: none; opacity: 0; transition: opacity .25s;
+              white-space: nowrap; }
+            #toast.on { opacity: 1; }
+            #meter { position: absolute; left: 50%; bottom: 18px; width: 260px; height: 12px; transform: translateX(-50%); border-radius: 6px;
+              background: rgba(8,12,20,.6); overflow: hidden; border: 1px solid rgba(255,255,255,.2); }
+            #meter[hidden] { display: none; }
+            #meter i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #22c55e, #f59e0b, #ef4444); }
+            #arrow { position: absolute; width: 38px; height: 38px; color: #fbbf24; pointer-events: none; filter: drop-shadow(0 2px 6px rgba(0,0,0,.6)); }
+            #arrow[hidden] { display: none; }
+            #ov { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+              padding: 24px; text-align: center; background: rgba(6,10,16,.72); backdrop-filter: blur(3px); }
+            #ov[hidden] { display: none; }
+            #ov h2 { margin: 0; font-size: 1.8rem; letter-spacing: -0.02em; }
+            #ov p { margin: 0; max-width: 620px; color: #c4cee0; line-height: 1.5; font-size: 0.94rem; }
+            #ov .sim { color: var(--amber); font-size: 0.86rem; }
+            #ov .result { color: var(--text); font-size: 1.2rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+            #ov .note { color: var(--muted); font-size: 0.8rem; }
+
+            .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+            .settings { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; font-size: 0.82rem; color: var(--muted); }
+            .settings label { display: inline-flex; align-items: center; gap: 6px; }
+            input[type="number"] { width: 72px; background: #0d1320; color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+              padding: 6px 8px; font-size: 0.82rem; font-variant-numeric: tabular-nums; }
+            input[type="checkbox"] { accent-color: var(--accent); }
+            /* light theme of the host page: milled-aluminium cards; the 3D stage stays a dark screen */
+            :host(.light) {
+              color-scheme: light;
+              --bg: #e2e6ed; --card: #e2e6ed; --border: transparent; --text: #192131; --muted: #56617a;
+              --accent: #0284c7; --green: #15803d; --amber: #b45309; --red: #c62239;
+              --hi: #ffffff; --lo: #b3bccb;
+            }
+            :host(.light) .btn { box-shadow: 4px 4px 9px var(--lo), -4px -4px 9px var(--hi); }
+            :host(.light) .btn:active:not(:disabled) { box-shadow: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi); }
+            :host(.light) .btn-primary { color: #fff; }
+            :host(.light) .pill { background: var(--bg); box-shadow: inset 2px 2px 5px var(--lo), inset -2px -2px 5px var(--hi); }
+            :host(.light) .pill.ok { background: rgba(21,128,61,.1); }
+            :host(.light) .pill.warn { background: rgba(180,83,9,.1); }
+            :host(.light) .gcard { background: linear-gradient(145deg, #eef1f5, #dbe0e8); border-color: transparent;
+              box-shadow: 6px 6px 14px var(--lo), -6px -6px 14px var(--hi); transition: box-shadow .2s, transform .2s; }
+            :host(.light) .gcard:hover { border-color: transparent; box-shadow: 9px 9px 20px var(--lo), -9px -9px 20px var(--hi); }
+            :host(.light) .gcard:active { transform: none; box-shadow: inset 3px 3px 7px var(--lo), inset -3px -3px 7px var(--hi); }
+            :host(.light) .card { box-shadow: 4px 4px 10px var(--lo), -4px -4px 10px var(--hi); }
+            :host(.light) input[type="number"] { background: #edf0f5; box-shadow: inset 2px 2px 5px var(--lo), inset -2px -2px 5px var(--hi); }
+            :host(.light) #stage { --text: #eef2f9; --muted: #8ea0bc; --card: #131a26; --border: #232f44; --accent: #38bdf8;
+              --green: #22c55e; --amber: #f59e0b; --red: #ef4444; color: var(--text); }
+            :host(.light) #stage .btn { box-shadow: none; }
+            :host(.light) #stage .btn-primary { color: #06131f; }
+
+          </style>
+          <div class="wrap">
+            <div class="pills">
+              <span id="pSrc" class="pill warn">Симулация</span>
+              <span id="pDist" class="pill">— mm</span>
+              <span id="pTilt" class="pill">наклон —</span>
+              <span id="pAcc" class="pill">a 0.00 m/s²</span>
+              <span id="pW" class="pill">ω 0.0 rad/s</span>
+              <span id="pHz" class="pill">0 Hz</span>
+            </div>
+
+            <div id="menu"></div>
+
+            <div id="play" hidden>
+              <div id="stage">
+                <div id="hud"></div>
+                <div id="toast"></div>
+                <div id="meter" hidden><i></i></div>
+                <svg id="arrow" hidden viewBox="0 0 24 24" fill="currentColor"><path d="M4 12l14-8-4 8 4 8z"/></svg>
+                <div class="tr">
+                  <button class="btn btn-sm" id="btnRecal" title="Калибрирай неутралната поза">Калибрирай</button>
+                  <button class="btn btn-sm" id="btnFull" title="Цял екран"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+                  <button class="btn btn-sm" id="btnBack">Всички игри</button>
+                </div>
+                <div id="ov">
+                  <h2 id="ovTitle"></h2>
+                  <p id="ovHelp"></p>
+                  <p class="sim" id="ovSim"></p>
+                  <div class="result" id="ovResult"></div>
+                  <p class="note">Дръж устройството в удобна неутрална поза, когато натискаш „Старт“ — тя става нулата.</p>
+                  <button class="btn btn-primary" id="btnStart">Старт</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="card settings">
+              <label>Долу <input type="number" id="minMm" step="10" /> mm</label>
+              <button class="btn btn-sm" id="setMin">= сега</button>
+              <label>Горе <input type="number" id="maxMm" step="10" /> mm</label>
+              <button class="btn btn-sm" id="setMax">= сега</button>
+              <label><input type="checkbox" id="invert" /> Обърни височината</label>
+              <label><input type="checkbox" id="flipX" /> Обърни X</label>
+              <label><input type="checkbox" id="flipY" /> Обърни Y</label>
+              <label>Щанга <input type="number" id="kg" step="2.5" /> kg</label>
+            </div>
+          </div>
+        </template></div>
+        </div>
       </section>
 
       <!-- ============================== МАГИЯ ============================== -->
@@ -1327,9 +1538,224 @@
             <h2>Заклинания</h2>
             <p>Сензорът е магическа пръчка. Насочи лазера към екрана и опиши във въздуха знака, който виждаш. Без връзка рисуваш с мишката или с пръст.</p>
           </div>
-          <a class="btn btn-sm" href="spells.html" target="_blank" rel="noopener">Отвори в нов раздел</a>
         </div>
-        <div class="screen games-screen"><iframe id="spellsFrame" title="Залата на заклинанията" allow="fullscreen; autoplay"></iframe></div>
+        <div class="screen games-screen">
+        <div id="spellsHost" class="game-host"><template shadowrootmode="open">
+          <style>
+            /* Залата на заклинанията: a night hall, candlelight and gold ink. The stage is always night. */
+            :host {
+              display: block; color: var(--parch); font: 500 17px/1.45 var(--serif); -webkit-font-smoothing: antialiased;
+              --night: #0d0a24; --gold: #f3c969; --gold-hi: #ffe7a8; --gold-lo: #a87a2a;
+              --parch: #efe2c4; --parch-dim: #b4a68a; --ok: #9be8a6;
+              --serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+              --rune: "Cinzel Decorative", "Cormorant Garamond", Georgia, serif;
+              --glass: rgba(13, 10, 36, .55);
+              --rim: inset 0 0 0 1px rgba(243, 201, 105, .3);
+            }
+            * { box-sizing: border-box; }
+            .wrap { max-width: 1180px; margin: 0 auto; }
+
+            #stage { position: relative; aspect-ratio: 16 / 9; min-height: 360px; border-radius: 22px; overflow: hidden; isolation: isolate;
+              background: var(--night); touch-action: none; user-select: none; -webkit-user-select: none;
+              box-shadow: 0 0 0 1px rgba(243, 201, 105, .18), 0 26px 60px -24px rgba(0, 0, 0, .7); }
+            #stage:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; }
+            @media (max-width: 640px) { #stage { aspect-ratio: 3 / 4; border-radius: 16px; } }
+            #cv { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: none; }
+
+            /* ---- HUD ---- */
+            .hud { position: absolute; top: 14px; left: 16px; right: 16px; z-index: 4; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+            .hud > * { pointer-events: auto; }
+            .tally { display: flex; align-items: center; gap: 14px; min-height: 40px; padding: 4px 16px 4px 14px; border-radius: 999px;
+              background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: var(--rim); }
+            .tally[hidden] { display: none; }
+            .tally b { font: 700 25px/1 var(--serif); color: var(--gold-hi); font-variant-numeric: tabular-nums lining-nums; }
+            .tally b.bump { animation: bump .6s cubic-bezier(.34, 1.56, .64, 1); }
+            @keyframes bump { 40% { transform: scale(1.25); color: #fff; text-shadow: 0 0 18px var(--gold); } }
+            .tally .combo { font: italic 600 16px/1 var(--serif); color: var(--gold); min-width: 2.4em; }
+            .feathers { display: flex; gap: 3px; }
+            .feathers svg { width: 17px; height: 22px; fill: none; stroke: var(--gold); stroke-width: 1.4; stroke-linecap: round; transition: opacity .5s, transform .5s; }
+            .feathers svg.lost { opacity: .18; transform: translateY(6px) rotate(25deg); }
+            .tools { display: flex; gap: 8px; margin-left: auto; }
+            .ib { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--gold);
+              background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: var(--rim); transition: box-shadow .25s, color .25s; }
+            .ib:hover { box-shadow: inset 0 0 0 1px rgba(243, 201, 105, .75), 0 0 18px rgba(243, 201, 105, .35); }
+            .ib:focus-visible, .btn:focus-visible, .rune:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 3px; }
+            .ib svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+            .ib[aria-pressed="false"] { color: var(--parch-dim); }
+            .ib[hidden] { display: none; }
+
+            /* ---- the spell being asked ---- */
+            .spell { position: absolute; left: 0; right: 0; top: max(10%, 66px); z-index: 2; padding: 0 64px; text-align: center; pointer-events: none; }
+            .inc { font: 700 clamp(28px, 4.6vw, 58px)/1.05 var(--rune); letter-spacing: .02em; color: transparent;
+              background: linear-gradient(100deg, var(--gold-lo) 0%, var(--gold) 30%, #fff6d6 45%, var(--gold) 60%, var(--gold-lo) 100%) 0 0 / 250% 100%;
+              -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 0 16px rgba(243, 201, 105, .35));
+              animation: sheen 6s linear infinite; }
+            .gist { margin: 8px auto 0; max-width: 36ch; font: italic 500 clamp(16px, 1.9vw, 23px)/1.3 var(--serif); color: var(--parch); opacity: .88; }
+            .spell.enter .inc { animation: sheen 6s linear infinite, conjure 1s cubic-bezier(.2, .8, .2, 1) both; }
+            .spell.enter .gist { animation: rise .9s .25s cubic-bezier(.2, .8, .2, 1) both; }
+            .spell.out { opacity: 0; transition: opacity .4s; }
+            @keyframes sheen { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+            @keyframes conjure { from { opacity: 0; letter-spacing: .32em; filter: blur(10px); } }
+            @keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+            .verdict { position: absolute; left: 50%; top: 41%; z-index: 3; transform: translate(-50%, -50%); text-align: center; pointer-events: none; opacity: 0; white-space: nowrap; }
+            .verdict.on { animation: verdict 1.9s cubic-bezier(.2, .8, .2, 1) both; }
+            .verdict b { display: block; font: 700 clamp(34px, 5.4vw, 70px)/1 var(--serif); color: var(--gold-hi); text-shadow: 0 0 26px rgba(243, 201, 105, .65); }
+            .verdict span { display: block; margin-top: 6px; font: italic 600 clamp(17px, 2vw, 24px)/1.2 var(--serif); color: var(--parch); }
+            .verdict.miss b { color: #cfc6e2; text-shadow: 0 0 20px rgba(150, 130, 200, .4); }
+            @keyframes verdict {
+              0% { opacity: 0; transform: translate(-50%, -38%) scale(.82); }
+              14% { opacity: 1; transform: translate(-50%, -50%) scale(1.05); }
+              24% { transform: translate(-50%, -50%) scale(1); }
+              78% { opacity: 1; }
+              100% { opacity: 0; transform: translate(-50%, -58%); }
+            }
+
+            .status { position: absolute; left: 18px; bottom: 12px; z-index: 2; max-width: 40%; font: italic 500 15px/1.2 var(--serif); color: var(--parch-dim); pointer-events: none; }
+            .status i { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #6d6286; vertical-align: 2px; }
+            .status.live i { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+            #stage[data-mode="free"] .status, #stage[data-mode="train"] .status { top: 25px; bottom: auto; }
+
+            /* ---- the spellbook strip (free casting) ---- */
+            .book { position: absolute; left: 50%; bottom: 12px; z-index: 3; transform: translateX(-50%); display: flex; gap: 2px; max-width: calc(100% - 24px);
+              padding: 6px 8px; overflow-x: auto; border-radius: 20px; background: var(--glass); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+              box-shadow: var(--rim); scrollbar-width: none; }
+            .book[hidden] { display: none; }
+            .rune { flex: none; width: 70px; padding: 6px 2px 5px; border: 0; border-radius: 13px; display: grid; justify-items: center; gap: 3px; cursor: pointer;
+              background: none; color: var(--parch-dim); font: 600 12px/1.1 var(--serif); transition: color .25s, background-color .25s; }
+            .rune svg { width: 32px; height: 32px; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+            .rune:hover, .rune[aria-pressed="true"] { color: var(--gold); background: rgba(243, 201, 105, .09); }
+            .rune.lit { animation: lit 1.5s ease-out; }
+            .rune { position: relative; }
+            .rune[data-mine]::after { content: ""; position: absolute; top: 6px; right: 13px; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); }
+            @keyframes lit { 0% { color: #fff; box-shadow: inset 0 0 0 1px var(--gold), 0 0 26px rgba(243, 201, 105, .7); } }
+
+            /* ---- menu, aiming and results ---- */
+            .menu { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 24px; text-align: center;
+              background: radial-gradient(ellipse at 50% 45%, rgba(13, 10, 36, .3), rgba(6, 4, 16, .9) 78%); }
+            .menu[hidden], .menu section[hidden] { display: none; }
+            .menu.aim { background: none; place-items: start center; padding-top: 7%; pointer-events: none; }
+            .menu.aim .btn { pointer-events: auto; }
+            .menu h1, .menu h2 { margin: 0; font: 700 clamp(36px, 6.2vw, 80px)/1 var(--serif); color: transparent;
+              background: linear-gradient(180deg, #fff3cc, var(--gold) 55%, var(--gold-lo)); -webkit-background-clip: text; background-clip: text;
+              filter: drop-shadow(0 0 22px rgba(243, 201, 105, .3)); }
+            .menu h2 { font-size: clamp(26px, 3.6vw, 44px); }
+            .menu p { max-width: 44ch; margin: 14px auto 0; font: italic 500 clamp(17px, 2vw, 22px)/1.45 var(--serif); color: var(--parch); }
+            .menu .small { margin-top: 16px; font-size: 16px; color: var(--parch-dim); }
+            .linkbtn { padding: 0; border: 0; background: none; color: var(--gold-hi); font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+            .choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; margin-top: 26px; }
+            .btn { padding: 14px 28px; border: 0; border-radius: 999px; cursor: pointer; font: 700 19px/1 var(--serif); letter-spacing: .01em; color: #2a1904;
+              background: linear-gradient(180deg, #fff0c2, var(--gold) 48%, #c48f37); box-shadow: 0 0 0 1px rgba(255, 231, 168, .6), 0 10px 30px -10px rgba(243, 201, 105, .75);
+              transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), box-shadow .25s; }
+            .btn:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgba(255, 231, 168, .9), 0 0 34px rgba(243, 201, 105, .55); }
+            .btn:active { transform: translateY(1px); }
+            .btn.ghost { color: var(--gold-hi); background: rgba(13, 10, 36, .45); box-shadow: inset 0 0 0 1px rgba(243, 201, 105, .55); }
+            .btn[hidden] { display: none; }
+            .stars { display: flex; justify-content: center; gap: 8px; margin: 18px 0 4px; }
+            .stars svg { width: 34px; height: 34px; fill: rgba(243, 201, 105, .15); stroke: var(--gold); stroke-width: 1.2; }
+            .stars svg.on { fill: var(--gold); filter: drop-shadow(0 0 8px rgba(243, 201, 105, .8)); animation: pop .6s cubic-bezier(.34, 1.56, .64, 1) both; }
+            @keyframes pop { from { transform: scale(0) rotate(-40deg); } }
+            .results { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; gap: 4px 34px; margin: 14px 0 0; }
+            .results dt { font: italic 500 16px/1.2 var(--serif); color: var(--parch-dim); }
+            .results dd { margin: 0; font: 700 28px/1.2 var(--serif); color: var(--gold-hi); font-variant-numeric: tabular-nums lining-nums; }
+            .results div { display: flex; flex-direction: column-reverse; }
+
+            .tune { position: absolute; top: 62px; right: 16px; z-index: 6; width: 270px; padding: 14px 16px 12px; border-radius: 18px; text-align: left;
+              background: rgba(13, 10, 36, .88); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: var(--rim), 0 20px 40px -10px rgba(0, 0, 0, .6); }
+            .tune[hidden] { display: none; }
+            .tune h3 { margin: 0 0 8px; font: 700 19px/1.2 var(--serif); color: var(--gold-hi); }
+            .tune label { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 16px; }
+            .tune .col { flex-direction: column; align-items: stretch; gap: 2px; }
+            .tune output { color: var(--gold); font-variant-numeric: tabular-nums; }
+            .tune input { accent-color: var(--gold); }
+            .tune input[type="checkbox"] { width: 18px; height: 18px; }
+            .tune p { margin: 6px 0 0; font: italic 500 14.5px/1.35 var(--serif); color: var(--parch-dim); }
+
+            @media (max-width: 640px) {
+              .spell { top: 11%; padding: 0 18px; }
+              .status { display: none; }
+              .tally { gap: 10px; padding: 4px 12px; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .inc, .spell.enter .inc { animation: none; background-position: 40% 0; }
+              .verdict.on { animation-duration: 2.2s; }
+            }
+
+          </style>
+          <div class="wrap" id="wrap">
+            <div id="stage">
+              <canvas id="cv" aria-label="Залата на заклинанията: изрисувай знака с пръчката"></canvas>
+
+              <div class="hud">
+                <div class="tally" id="tally" hidden>
+                  <b id="score">0</b>
+                  <span class="combo" id="combo"></span>
+                  <span class="feathers" id="lives" aria-label="Пера"></span>
+                </div>
+                <div class="tools">
+                  <button class="ib" id="bCenter" title="Центрирай пръчката (C)" aria-label="Центрирай пръчката">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="1.2"/></svg></button>
+                  <button class="ib" id="bSound" aria-pressed="true" title="Звук (M)" aria-label="Звук">
+                    <svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
+                  <button class="ib" id="bTune" aria-expanded="false" aria-controls="tune" title="Настройки на пръчката" aria-label="Настройки на пръчката">
+                    <svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
+                  <button class="ib" id="bFull" title="Цял екран" aria-label="Цял екран">
+                    <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+                  <button class="ib" id="bMenu" hidden title="Към менюто (Esc)" aria-label="Към менюто">
+                    <svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/></svg></button>
+                </div>
+              </div>
+
+              <div class="tune" id="tune" hidden>
+                <h3>Пръчката</h3>
+                <label class="col">Ъгъл за целия екран <output id="oSpan">60°</output>
+                  <input type="range" id="iSpan" min="30" max="120" step="5" /></label>
+                <label>Обърни хоризонтала <input type="checkbox" id="iFlipX" /></label>
+                <label>Обърни вертикала <input type="checkbox" id="iFlipY" /></label>
+                <p>По-малък ъгъл значи по-бърз показалец. Лазерът гледа към екрана; ако показалецът бяга, центрирай с C.</p>
+              </div>
+
+              <div class="spell" id="spell" aria-live="polite"><div class="inc" id="inc"></div><div class="gist" id="gist"></div></div>
+              <div class="verdict" id="verdict" aria-live="assertive"><b id="vTitle"></b><span id="vSub"></span></div>
+              <div class="status" id="status"><i></i><span id="statusTxt"></span></div>
+              <nav class="book" id="book" hidden aria-label="Книга на заклинанията"></nav>
+
+              <div class="menu" id="menu">
+                <section id="mStart">
+                  <h1>Залата на заклинанията</h1>
+                  <p>Fortivs-VBT е твоята пръчка. Насочи лазера към екрана и изрисувай във въздуха знака, който се появи.</p>
+                  <div class="choices">
+                    <button class="btn" id="bTrial">Започни изпита</button>
+                    <button class="btn ghost" id="bFree">Свободна магия</button>
+                    <button class="btn ghost" id="bTrain">Научи пръчката</button>
+                  </div>
+                  <p class="small" id="mHint"></p>
+                  <p class="small" id="mMine" hidden><span id="mMineTxt"></span> <button class="linkbtn" id="bForget">Забрави го</button></p>
+                </section>
+                <section id="mAim" hidden>
+                  <h2>Насочи пръчката към звездата</h2>
+                  <p>Задръж я неподвижно за миг. Там ще е центърът на екрана.</p>
+                  <div class="choices"><button class="btn ghost" id="bSkip">Пропусни</button></div>
+                </section>
+                <section id="mEnd" hidden>
+                  <h2 id="eRank"></h2>
+                  <div class="stars" id="eStars"></div>
+                  <dl class="results">
+                    <div><dt>Точки</dt><dd id="ePts"></dd></div>
+                    <div><dt>Средна точност</dt><dd id="eAcc"></dd></div>
+                    <div><dt>Най-добро</dt><dd id="eBest"></dd></div>
+                  </dl>
+                  <p class="small" id="eRec"></p>
+                  <div class="choices">
+                    <button class="btn" id="bAgain">Нов изпит</button>
+                    <button class="btn ghost" id="bFree2">Свободна магия</button>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        </template></div>
+        </div>
       </section>
 
       <!-- ============================== МИШКА ============================== -->
@@ -1339,9 +1765,218 @@
             <h2>Въздушна мишка</h2>
             <p>Сензорът става дистанционно: лазерът мести курсора, а флик, кръг, завъртане на китката и почукване управляват презентация и музика. Ефектите са симулирани, защото страницата няма достъп до звука и програмите на компютъра.</p>
           </div>
-          <a class="btn btn-sm" href="airmouse.html" target="_blank" rel="noopener">Отвори в нов раздел</a>
         </div>
-        <iframe class="bare-frame" id="mouseFrame" title="Въздушна мишка" allow="fullscreen"></iframe>
+        <div id="mouseHost" class="game-host"><template shadowrootmode="open">
+          <style>
+            /* The dashboard's milled-aluminium system (DESIGN.md): raised = action, recessed = data, one blue accent. */
+            /* the palette (--face, --raise, --accent...) comes from the page, light or dark */
+            :host { display: block; color: var(--ink); font: 400 15px/1.5 var(--font); }
+            * { box-sizing: border-box; }
+            .wrap { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+            h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.3; }
+            .sub { margin: 4px 0 0; color: var(--muted); font-size: 13.5px; max-width: 74ch; }
+
+            .card { border-radius: 28px; background: var(--face); box-shadow: var(--raise); padding: 22px 24px; }
+            @media (max-width: 860px) { .card { padding: 18px; } }
+            .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+            .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+            .pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px; box-shadow: var(--press);
+              font-size: 12.5px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+            .pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; opacity: .45; }
+            .pill.ok { color: var(--green); }
+            .pill.ok::before { opacity: 1; box-shadow: 0 0 8px currentColor; }
+            .btn { border: 0; border-radius: 12px; padding: 9px 14px; cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+              font: 600 13.5px/1.2 var(--font); color: var(--ink); background: var(--convex); box-shadow: var(--raise-sm);
+              transition: color .18s var(--ease), box-shadow .18s var(--ease), transform .18s var(--ease); }
+            .btn:hover { color: var(--accent); box-shadow: 5px 5px 12px var(--lo), -5px -5px 12px var(--hi); }
+            .btn:active { box-shadow: var(--press); transform: translateY(1px); }
+            .btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+            .btn[hidden] { display: none; }
+            :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+            .tune { display: flex; flex-wrap: wrap; gap: 12px 26px; align-items: center; margin-top: 16px; padding-top: 14px;
+              border-top: 1px solid color-mix(in oklab, var(--lo), transparent 50%); font-size: 13.5px; font-weight: 500; }
+            .tune label { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+            .tune output { min-width: 3ch; color: var(--accent); font-weight: 600; font-variant-numeric: tabular-nums; }
+            input[type="checkbox"] { appearance: none; -webkit-appearance: none; flex: none; margin: 0; width: 40px; height: 23px; border-radius: 999px; position: relative; cursor: pointer;
+              box-shadow: var(--press); background: var(--face); transition: background-color .25s; }
+            input[type="checkbox"]::before { content: ""; position: absolute; top: 3.5px; left: 3.5px; width: 16px; height: 16px; border-radius: 50%;
+              background: var(--convex); box-shadow: 1px 1px 3px var(--lo), -1px -1px 2px var(--hi); transition: transform .4s var(--spring), background-color .25s; }
+            input[type="checkbox"]:checked { background: color-mix(in oklab, var(--accent) 24%, var(--face)); }
+            input[type="checkbox"]:checked::before { transform: translateX(17px); background: var(--accent); box-shadow: 0 0 8px color-mix(in oklab, var(--accent), transparent 40%); }
+            input[type="range"] { appearance: none; -webkit-appearance: none; width: 140px; height: 8px; border-radius: 999px; margin: 0 4px; background: transparent; box-shadow: var(--press); cursor: pointer; }
+            input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 21px; height: 21px; border-radius: 50%; border: 0;
+              background: radial-gradient(circle, var(--accent) 0 3px, transparent 3.5px), var(--convex); box-shadow: 2px 2px 5px var(--lo), -2px -2px 5px var(--hi); transition: transform .3s var(--spring); }
+            input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.18); }
+            input[type="range"]::-moz-range-thumb { width: 21px; height: 21px; border-radius: 50%; border: 0;
+              background: radial-gradient(circle, var(--accent) 0 3px, transparent 3.5px), var(--convex); box-shadow: 2px 2px 5px var(--lo), -2px -2px 5px var(--hi); }
+
+            /* ---------- the pretend computer ---------- */
+            .well { padding: 10px; border-radius: 26px; box-shadow: var(--well); }
+            #desk { position: relative; aspect-ratio: 16 / 10; min-height: 380px; border-radius: 18px; overflow: hidden; background: var(--screen); touch-action: none; user-select: none; -webkit-user-select: none; }
+            #desk:fullscreen { aspect-ratio: auto; width: 100vw; height: 100vh; border-radius: 0; }
+            #desk.mouse { cursor: none; }
+            #desk.mouse * { cursor: none; }
+            @media (max-width: 760px) { #desk { aspect-ratio: 9 / 14; } }
+            .win { position: absolute; top: 5%; bottom: 15%; display: flex; flex-direction: column; min-width: 0; border-radius: 18px; background: var(--face); box-shadow: var(--raise-sm);
+              transition: box-shadow .3s var(--ease); }
+            .win.focus { box-shadow: var(--raise-sm), 0 0 0 2px var(--accent); }
+            .win > header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+            .win > header b { color: var(--ink); font-weight: 600; }
+            #wSlides { left: 3%; width: 58.5%; }
+            #wMusic { right: 3%; width: 33%; }
+            @media (max-width: 760px) { #wSlides { left: 4%; right: 4%; width: auto; top: 4%; bottom: 52%; } #wMusic { left: 4%; right: 4%; width: auto; top: 51%; bottom: 13%; } #wMusic .art { display: none; } }
+
+            .stagebox { position: relative; flex: 1; min-height: 0; margin: 0 12px; border-radius: 14px; overflow: hidden; box-shadow: var(--press); background: var(--screen); }
+            .slides { display: flex; height: 100%; transition: transform .6s var(--spring); }
+            .slide { flex: 0 0 100%; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 18px 24px; text-align: center; color: var(--screen-ink);
+              transform-origin: var(--ox, 50%) var(--oy, 50%); transition: transform .18s var(--ease); }
+            .slide svg { width: clamp(44px, 8vw, 84px); height: clamp(44px, 8vw, 84px); fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+            .slide h4 { margin: 0; font: 600 clamp(17px, 2.5vw, 30px)/1.15 var(--display); letter-spacing: -.02em; color: var(--ink); }
+            .slide p { margin: 0; max-width: 34ch; font-size: clamp(12.5px, 1.4vw, 15px); color: var(--screen-dim); }
+            .thumbs { display: flex; gap: 8px; padding: 10px 12px 12px; }
+            .thumbs button { flex: 1; min-width: 0; height: 28px; border: 0; border-radius: 9px; cursor: pointer; font: 600 11.5px var(--font); color: var(--muted);
+              background: var(--convex); box-shadow: var(--raise-xs); transition: color .2s, box-shadow .2s; font-variant-numeric: tabular-nums; }
+            .thumbs button[aria-current="true"] { color: var(--accent); box-shadow: var(--press); }
+
+            .music { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 2px 14px 14px; }
+            .art { flex: 1; min-height: 60px; border-radius: 14px; box-shadow: var(--press); display: grid; place-items: center; overflow: hidden; }
+            .art i { width: 62%; aspect-ratio: 1; max-height: 90%; border-radius: 50%; background: var(--disc); box-shadow: var(--raise-sm); transition: transform .5s var(--spring); }
+            .art i::after { content: ""; display: block; width: 22%; height: 22%; margin: 39%; border-radius: 50%; background: var(--face); box-shadow: var(--press); }
+            .playing .art i { animation: spin 6s linear infinite; }
+            @keyframes spin { to { transform: rotate(1turn); } }
+            .song b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+            .song span { font-size: 12.5px; color: var(--muted); }
+            .prog { height: 6px; border-radius: 999px; box-shadow: var(--press); overflow: hidden; }
+            .prog i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; }
+            .times { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: -4px; }
+            .keys { display: flex; justify-content: center; gap: 10px; }
+            .key { width: 40px; height: 40px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: var(--ink); background: var(--convex); box-shadow: var(--raise-sm);
+              transition: color .2s, box-shadow .2s, transform .2s; }
+            .key svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+            .key.main { width: 48px; height: 48px; color: var(--on-accent); background: linear-gradient(145deg, color-mix(in oklab, var(--accent), #fff 18%), var(--accent)); }
+            .key.main svg { fill: currentColor; stroke: none; }
+            .vhover { color: var(--accent) !important; box-shadow: 5px 5px 12px var(--lo), -5px -5px 12px var(--hi) !important; }
+            .key.main.vhover { color: var(--on-accent) !important; }
+            .vpress { transform: translateY(1px) scale(.95); box-shadow: var(--press) !important; }
+
+            .dock { position: absolute; left: 3%; right: 3%; bottom: 3.5%; height: 8%; min-height: 34px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+              padding: 0 16px; border-radius: 14px; box-shadow: var(--press); font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+            .dock .hint { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+            .dock .tray { display: flex; align-items: center; gap: 14px; flex: none; }
+            .dock svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; vertical-align: -3px; margin-right: 4px; }
+
+            .osd { position: absolute; left: 50%; top: 44%; z-index: 6; display: flex; align-items: center; gap: 14px; padding: 16px 22px; border-radius: 22px; pointer-events: none;
+              background: color-mix(in oklab, var(--face) 90%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); box-shadow: var(--raise);
+              opacity: 0; transform: translate(-50%, -50%) scale(.88); transition: opacity .25s var(--ease), transform .45s var(--spring); }
+            .osd.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+            .osd svg { width: 34px; height: 34px; flex: none; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+            .osd b { font: 600 19px/1.2 var(--display); letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+            .segs { display: flex; gap: 3px; }
+            .segs[hidden] { display: none; }
+            .segs i { width: 7px; height: 20px; border-radius: 3px; box-shadow: var(--press); }
+            .segs i.on { background: var(--accent); box-shadow: 0 0 6px color-mix(in oklab, var(--accent), transparent 50%); }
+
+            #cur { position: absolute; left: 0; top: 0; z-index: 9; pointer-events: none; transform: translate(-200px, -200px); }
+            #cur .aim { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%;
+              background: radial-gradient(circle, var(--accent) 0 2.5px, color-mix(in oklab, var(--accent), transparent 72%) 3.5px, transparent 13px); }
+            #cur .arrow { position: absolute; left: -1px; top: -1px; width: 22px; height: 27px; filter: drop-shadow(1px 2px 2px rgba(0, 0, 0, .35)); }
+            #cur .ring { position: absolute; left: -21px; top: -21px; width: 42px; height: 42px; transform: rotate(-90deg); }
+            #cur .ring circle { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 113; stroke-dashoffset: 113; }
+            #cur.off { display: none; }
+            .ripple { position: absolute; z-index: 8; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; border: 2px solid var(--accent); pointer-events: none; animation: rip .55s var(--ease) forwards; }
+            @keyframes rip { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+
+            /* ---------- legend and log ---------- */
+            .grid2 { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 22px; }
+            @media (max-width: 860px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+            .gests { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr)); gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+            .gests li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; box-shadow: var(--press); transition: box-shadow .35s var(--ease); }
+            .gests li.hit { box-shadow: var(--press), 0 0 0 2px var(--accent); }
+            .gests li.hit svg { transform: scale(1.15); }
+            .gests svg { flex: none; width: 34px; height: 34px; fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform .45s var(--spring); }
+            .gests b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+            .gests span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+            #log { margin: 10px 0 0; padding: 0; list-style: none; font-size: 13.5px; }
+            #log li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 2px; border-top: 1px solid color-mix(in oklab, var(--lo), transparent 50%); animation: in .45s var(--spring); }
+            #log li:first-child { border-top: 0; }
+            #log time { flex: none; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+            #log .empty { color: var(--muted); }
+            @keyframes in { from { opacity: 0; transform: translateY(-6px); } }
+            @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01s !important; transition-duration: .01s !important; } }
+
+          </style>
+          <div class="wrap" id="wrap">
+            <div class="card">
+              <div class="bar">
+                <div class="row">
+                  <span class="pill" id="pSrc">Мишка</span>
+                  <span class="pill" id="pHz">0 Hz</span>
+                  <span class="pill" id="pLaser">Лазер —</span>
+                </div>
+                <div class="row">
+                  <button class="btn" id="bCenter" title="Курсорът отива в средата; насочи устройството там (C)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Центрирай</button>
+                  <button class="btn" id="bFull"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Цял екран</button>
+                </div>
+              </div>
+              <div class="tune">
+                <label>Ъгъл за целия екран <input type="range" id="iSpan" min="20" max="90" step="5" /> <output id="oSpan">45°</output></label>
+                <label><input type="checkbox" id="iFlipX" /> Обърни хоризонтала</label>
+                <label><input type="checkbox" id="iFlipY" /> Обърни вертикала</label>
+                <label><input type="checkbox" id="iDwell" /> Клик със задържане</label>
+                <label><input type="checkbox" id="iPush" /> Клик с бутане</label>
+              </div>
+            </div>
+
+            <div class="well">
+              <div id="desk" class="mouse">
+                <section class="win" id="wSlides" data-win="slides" aria-label="Презентация">
+                  <header><b>Презентация</b><span id="slideNo">1 / 5</span></header>
+                  <div class="stagebox"><div class="slides" id="slides"></div></div>
+                  <div class="thumbs" id="thumbs"></div>
+                </section>
+                <section class="win" id="wMusic" data-win="music" aria-label="Музика">
+                  <header><b>Музика</b><span id="trackNo">1 / 5</span></header>
+                  <div class="music">
+                    <div class="art"><i id="disc"></i></div>
+                    <div class="song"><b id="songT"></b><span id="songA"></span></div>
+                    <div class="prog"><i id="progI"></i></div>
+                    <div class="times"><span id="tPos">0:00</span><span id="tDur">0:00</span></div>
+                    <div class="keys">
+                      <button class="key" id="kPrev" aria-label="Предишна песен"><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5l-9 7 9 7z"/></svg></button>
+                      <button class="key main" id="kPlay" aria-label="Пусни"><svg viewBox="0 0 24 24" id="playIcon"><path d="M8 5l12 7-12 7z"/></svg></button>
+                      <button class="key" id="kNext" aria-label="Следваща песен"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l9 7-9 7z"/></svg></button>
+                      <button class="key" id="kDown" aria-label="По-тихо"><svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg></button>
+                      <button class="key" id="kUp" aria-label="По-силно"><svg viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></svg></button>
+                    </div>
+                  </div>
+                </section>
+                <div class="dock">
+                  <span class="hint" id="hint"></span>
+                  <span class="tray"><span id="dVol"></span><span id="clock"></span></span>
+                </div>
+                <div class="osd" id="osd" aria-live="polite"><svg viewBox="0 0 24 24" id="osdIcon"></svg><b id="osdTxt"></b><span class="segs" id="segs" hidden></span></div>
+                <div id="cur" class="off">
+                  <span class="aim"></span>
+                  <svg class="ring" viewBox="0 0 42 42"><circle cx="21" cy="21" r="18"/></svg>
+                  <svg class="arrow" viewBox="0 0 22 27"><path d="M1.5 1.5v21l5.6-5.2 3.7 8.3 3.4-1.5-3.6-8.1h7.9z" fill="var(--ink)" stroke="var(--face)" stroke-width="1.6" stroke-linejoin="round"/></svg>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid2">
+              <div class="card">
+                <h3>Жестове</h3>
+                <p class="sub">Дръж устройството като дистанционно, с лазера към екрана. Жестът отива в прозореца под курсора.</p>
+                <ul class="gests" id="gests"></ul>
+              </div>
+              <div class="card">
+                <h3>Разпознато</h3>
+                <ol id="log"><li class="empty">Още нищо. Флик, кръг или почукване се появяват тук.</li></ol>
+              </div>
+            </div>
+          </div>
+        </template></div>
       </section>
     </main>
   </div>
@@ -1387,6 +2022,7 @@
     const VBT_LOG_CHAR_UUID     = '76627407-1fb5-459e-8fcc-c5c9c331914b'; // v1.8.2: the serial log over BLE
     const VBT_AUDIO_CHAR_UUID   = '76627408-1fb5-459e-8fcc-c5c9c331914b'; // v1.9: live PDM mic (IMA-ADPCM)
     const VBT_SENSORS_CHAR_UUID = '76627409-1fb5-459e-8fcc-c5c9c331914b'; // v2.0: 2x temp, 6D, taps, sigMot, pedo, KWS, NFC
+    const VBT_LEVEL_CHAR_UUID   = '7662740a-1fb5-459e-8fcc-c5c9c331914b'; // v2.8: the spirit level, 20 Hz while it is on
 
     const RANGE_LABELS = {
       0: ['OK', 'ok'],
@@ -1564,6 +2200,7 @@
     let logChar = null;     // v1.8.2: the diagnostic log; the device sends nothing until we subscribe
     let audioChar = null;   // v1.9: live PDM microphone; powered off until subscribed
     let sensorsChar = null; // v2.0: onboard extras (temps, 6D, taps, sigMotion, pedometer, KWS, NFC)
+    let levelChar = null;   // v2.8: the spirit level
     let imuChar = null, imuOn = false;   // v1.4: the 100 Hz gyro, only while the wand or the air mouse is on screen
     let wakeLock = null;
     let isBleConnected = false;
@@ -1630,7 +2267,7 @@
       $('btnFind').disabled = !connected;
       $('btnSleep').disabled = !connected;
       $('btnRec').disabled = !connected;
-      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); stopMic(true); audioChar = null; setMicUi(false); sensorsChar = null; resetSensorsUi(false); imuChar = null; imuOn = false; }
+      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); stopMic(true); audioChar = null; setMicUi(false); sensorsChar = null; resetSensorsUi(false); imuChar = null; imuOn = false; levelChar = null; lvl.on = false; levelUi(); }
       $('btnEditSend').disabled = !connected;
       $('vStatus').textContent = connected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'BLE: прекъснат';
       if (!connected) {
@@ -1699,6 +2336,13 @@
           imuChar.addEventListener('characteristicvaluechanged', (e) => forward('imu', e.target.value));
         } catch (_) { imuChar = null; }
         imuOn = false;   // refreshSource() subscribes once the link is up
+        // v2.8: the level; the device answers the subscription with its state, then 20 Hz while it is on
+        try {
+          levelChar = await service.getCharacteristic(VBT_LEVEL_CHAR_UUID);
+          levelChar.addEventListener('characteristicvaluechanged', (e) => onLevel(e.target.value));
+          await levelChar.startNotifications();
+        } catch (_) { levelChar = null; }
+        levelUi();
 
         lastSeq16 = null;
         unwrappedSeq = 0;
@@ -3589,6 +4233,75 @@
     }
 
     // ---- paint a frame onto a canvas like the panel: lit pixels white, a faint grid of the dark ones ----
+    // ---- v2.8: the level, a 1:1 port of the sketch's drawLevel* (no burn-in shift); v: a, b, edge, step, msg, pct ----
+    const lround = x => Math.sign(x) * Math.round(Math.abs(x));   // C lroundf: halves away from zero
+    function rframe(f, x, y, w, h) { fill(f, x + 1, y, w - 2, 1); fill(f, x + 1, y + h - 1, w - 2, 1); fill(f, x, y + 1, 1, h - 2); fill(f, x + w - 1, y + 1, 1, h - 2); }
+    function rbox(f, x, y, w, h) { fill(f, x, y, w, h); for (const [i, j] of [[x, y], [x + w - 1, y], [x, y + h - 1], [x + w - 1, y + h - 1]]) px(f, i, j, false); }
+    function disc(f, cx, cy, r) { for (let y = -r; y <= r; y++) { const w = Math.trunc(Math.sqrt(r * r - y * y + 0.5)); fill(f, cx - w, cy + y, 2 * w + 1, 1); } }
+    function fmtDeg(d) { const t = Math.max(-999, Math.min(999, lround(d * 10))); return `${t < 0 ? '-' : ''}${Math.trunc(Math.abs(t) / 10)},${Math.abs(t) % 10}`; }
+    function deg(f, x, y, d, scale = 1) {   // the tilt and a degree ring; x < 0 = centred
+      const s = fmtDeg(d);
+      if (x < 0) x = Math.trunc((CW - (textWidth(s, scale) + 2 * scale + 2)) / 2);
+      rframe(f, text(f, x, y, s, scale), y, 2 * scale + 1, 2 * scale + 1);
+    }
+    const arrowH = (f, x, y) => { fill(f, x, y + 1, 7, 1); for (const [i, j] of [[1, 0], [1, 2], [5, 0], [5, 2]]) px(f, x + i, y + j); };
+    const arrowV = (f, x, y) => { fill(f, x + 1, y, 1, 7); for (const [i, j] of [[0, 1], [2, 1], [0, 5], [2, 5]]) px(f, x + i, y + j); };
+    const lean = (f, x, y) => line(f, x, y + 6, x + 3, y);
+    const lvPx = (d, span, knee) => lround(span * d / (Math.abs(d) + knee));
+    function bullseye(f, v) {
+      circle(f, 16, 16, 15); circle(f, 16, 16, 5);
+      const k = 11 / (Math.hypot(v.a, v.b) + 2);
+      disc(f, 16 + lround(v.a * k), 16 + lround(v.b * k), 3);
+    }
+    function drawLevelFlat(f, v) { bullseye(f, v); arrowH(f, 38, 7); deg(f, 50, 1, v.a, 2); arrowV(f, 40, 20); deg(f, 50, 17, v.b, 2); }
+    function drawLevelFlatP(f, v) { bullseye(f, v); arrowH(f, 12, 40); deg(f, -1, 46, v.a); arrowV(f, 14, 60); deg(f, -1, 70, v.b); }
+    function drawLevelTube(f, v) {
+      rframe(f, 2, 0, 122, 12); fill(f, 55, 0, 1, 12); fill(f, 71, 0, 1, 12);
+      rbox(f, 63 + lvPx(v.a, 52, 3) - 6, 2, 13, 8);
+      deg(f, 2, 17, v.a, 2);
+      const x = 125 - (textWidth(fmtDeg(v.b)) + 4);
+      lean(f, x - 7, 21); deg(f, x, 21, v.b);
+    }
+    function drawLevelTubeP(f, v) {
+      rframe(f, 0, 2, 32, 10); fill(f, 10, 2, 1, 10); fill(f, 22, 2, 1, 10);
+      rbox(f, 16 + lvPx(v.a, 11, 3) - 4, 4, 9, 6);
+      deg(f, -1, 18, v.a); lean(f, 13, 32); deg(f, -1, 42, v.b);
+    }
+    function drawLevelCal(f, v) {   // the steps: 1 and 3 a point, 2 turn it, 4 done, 5 refused
+      const mid = (s, scale = 1) => Math.trunc((OW - textWidth(s, scale)) / 2);
+      const why = v.msg === 2 ? 'МЪРДАШЕ' : v.msg === 3 ? 'ДРУГА СТЕНА' : 'ТОЧНО 180 НА МЯСТО';
+      if (v.step === 1 || v.step === 3) {
+        text(f, mid('НЕ МЪРДАЙ', 2), 1, 'НЕ МЪРДАЙ', 2);
+        text(f, 2, 22, v.step === 1 ? '1/2' : '2/2');
+        frame(f, 24, 22, 100, 7); fill(f, 26, 24, Math.trunc(96 * v.pct / 100), 3);
+      } else if (v.step === 2) {
+        text(f, 15, 2, 'ЗАВЪРТИ НА 180'); rframe(f, 15 + textWidth('ЗАВЪРТИ НА 180') + 2, 2, 3, 3);
+        text(f, mid('НА СЪЩОТО МЯСТО'), 12, 'НА СЪЩОТО МЯСТО');
+        text(f, mid('И ЧУКНИ 2 ПЪТИ'), 23, 'И ЧУКНИ 2 ПЪТИ');
+      } else if (v.step === 4) text(f, mid('ГОТОВО', 3), 5, 'ГОТОВО', 3);
+      else {
+        text(f, mid('ОТНОВО', 2), 1, 'ОТНОВО', 2);
+        text(f, mid(why), 22, why);
+        if (v.msg === 4) rframe(f, mid(why) + textWidth('ТОЧНО 180') + 1, 22, 3, 3);
+      }
+    }
+    function drawLevelCalP(f, v) {
+      if (v.step === 1 || v.step === 3) {
+        textC(f, 30, 'СТОЙ'); textC(f, 44, v.step === 1 ? '1/2' : '2/2');
+        frame(f, 1, 58, 30, 7); fill(f, 3, 60, Math.trunc(26 * v.pct / 100), 3);
+      } else if (v.step === 2) {
+        textC(f, 20, 'ВЪРТИ'); text(f, 4, 32, '180'); rframe(f, 23, 32, 3, 3);
+        textC(f, 56, 'ЧУКНИ'); textC(f, 68, 'ДВА'); textC(f, 80, 'ПЪТИ');
+      } else if (v.step === 4) textC(f, 56, 'ДОБРЕ');
+      else {
+        textC(f, 40, 'ПАК');
+        if (v.msg === 2) textC(f, 60, 'МЪРДА');
+        else if (v.msg === 3) { textC(f, 60, 'ДРУГА'); textC(f, 72, 'СТЕНА'); }
+        else { textC(f, 60, 'ТОЧНО'); text(f, 4, 72, '180'); rframe(f, 23, 72, 3, 3); }
+      }
+    }
+    const drawLevel = (f, v, tall) => (v.step ? (tall ? drawLevelCalP : drawLevelCal) : v.edge ? (tall ? drawLevelTubeP : drawLevelTube) : (tall ? drawLevelFlatP : drawLevelFlat))(f, v);
+
     function paint(canvas, f, grid = false) {
       const g = canvas.getContext('2d'), S = canvas.width / CW;
       g.fillStyle = '#000'; g.fillRect(0, 0, canvas.width, canvas.height);
@@ -3608,16 +4321,17 @@
       if (mirror.scene === 'stop' && age > 3000) { mirror.scene = 'reps'; mirror.since = now; }
       if (mirror.scene === 'rest' && age / 1000 >= mirror.rest) { mirror.scene = 'go'; mirror.since = now; }
       if ((mirror.scene === 'go' && age > 3000) || (mirror.scene === 'reps' && age > 30000) || (mirror.scene === 'custom' && age / 1000 >= mirror.customSec)) mirror.scene = 'off';
-      const found = !mirror.find && mirror.foundAt && now - mirror.foundAt < 2500;
+      const found = !mirror.find && mirror.foundAt && now - mirror.foundAt < 2500, level = lvLive();
       $('mirrorFrame').classList.toggle('breathing', mirror.find);
-      $('mirrorFrame').classList.toggle('blank', !mirror.find && !found && mirror.scene === 'off' && now >= mirror.statusUntil);
+      $('mirrorFrame').classList.toggle('blank', !mirror.find && !found && !level && mirror.scene === 'off' && now >= mirror.statusUntil);
       // v2.5: on a short end the upright scenes; the custom picture stays wide (the device picks 0 or 180)
-      const turn = mirrorRotation(now), custom = !mirror.find && !found && mirror.scene === 'custom';
+      const turn = mirrorRotation(now), custom = !mirror.find && !found && !level && mirror.scene === 'custom';
       const tall = !custom && (turn & 1) === 1, cv = $('mirrorCanvas');
       if (tall !== cv.height > cv.width) { [cv.width, cv.height] = [cv.height, cv.width]; $('mirrorFrame').classList.toggle('portrait', tall); }
       if (tall) [CW, CH] = [OH, OW];
       if (mirror.find) (tall ? drawFindP : drawFind)(f, now - mirror.findSince, mirror.findRssi);
       else if (found) (tall ? drawFoundP : drawFound)(f);
+      else if (level) drawLevel(f, lvl, tall);
       else if (mirror.scene === 'reps') (tall ? drawRepsP : drawReps)(f, mirror.sc);
       else if (mirror.scene === 'stop') (tall ? drawStopP : drawStop)(f, mirror.sc, Math.floor(age / 333) % 2 === 0);
       else if (mirror.scene === 'rest') (tall ? drawRestP : drawRest)(f, Math.max(0, mirror.rest - Math.floor(age / 1000)), mirror.restTotal);
@@ -3628,7 +4342,6 @@
       CW = OW; CH = OH;   // the editor draws wide
       requestAnimationFrame(mirrorTick);
     }
-    requestAnimationFrame(mirrorTick);
 
     // ---- sending scenes (firmware README 4.8) ----
     async function sendDisplay(bytes) {
@@ -5047,40 +5760,25 @@
           e.target.closest('button:not(:disabled), .rail a, input[type="checkbox"], summary')) navigator.vibrate(7);
     }, { passive: true });
 
-    // ---- the games live in an iframe; the page owns the connection and forwards samples ----
-    // [page, iframe, src, min height]: games, spells and the air mouse all work the same way
-    const frames = [['games', 'gamesFrame', 'games3d.html?embed', 520], ['spells', 'spellsFrame', 'spells.html?embed', 360], ['mouse', 'mouseFrame', 'airmouse.html?embed', 400]]
-      .map(([page, id, src, min]) => ({
-        page, src, min, frame: $(id), ready: false,
-        load() { if (!this.frame.getAttribute('src')) this.frame.src = this.src; },
-        post(msg, transfer) { if (this.ready) this.frame.contentWindow.postMessage(msg, '*', transfer || []); }
-      }));
+    // ---- the games live in shadow roots on their pages; the page owns the connection and hands them samples ----
+    // [page, module]: each module is imported the first time its page opens and exports onHost(msg)
+    const games = [['games', './games3d.js'], ['spells', './spells.js'], ['mouse', './airmouse.js']].map(([page, src]) => ({
+      page, src, mod: null, vis: false,
+      load() { this.loading ||= import(src).then(m => { this.mod = m; m.onHost(linkMsg()); m.onHost({ vbt: 'vis', on: this.vis }); }); },
+      post(msg) { this.mod?.onHost(msg); },
+      show(on) { if (on === this.vis) return; this.vis = on; if (on) this.load(); this.post({ vbt: 'vis', on }); }
+    }));
     function imuWant() {           // the wand and the air mouse point at 100 Hz on the gyro; nobody else needs the traffic
       const want = !!imuChar && isBleConnected && ['spells', 'mouse'].includes(document.querySelector('.page:not([hidden])')?.dataset.page);
       if (want === imuOn) return;
       imuOn = want;
       imuChar[want ? 'startNotifications' : 'stopNotifications']().catch(() => { imuOn = false; });
     }
-    const shownFrame = () => frames.find(f => f.ready && !f.frame.closest('[hidden]'));
-    function forward(kind, dv) {   // copy: the bytes leave this page
-      const f = shownFrame();
-      if (!f) return;
-      const buf = new Uint8Array(dv.buffer, dv.byteOffset, kind === 'imu' ? dv.byteLength : 20).slice().buffer;
-      f.post({ vbt: kind, buf }, [buf]);
-    }
+    function forward(kind, dv) { games.find(g => g.vis)?.post({ vbt: kind, dv }); }
     function linkMsg() {
       const name = isBleConnected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : usbLive ? (usb.fast ? 'USB' : 'USB, 5 Hz') : '';
       return { vbt: 'link', on: liveOn(), name };
     }
-    for (const f of frames) f.frame.addEventListener('load', () => {
-      f.ready = true;
-      f.post(linkMsg());
-      f.post({ vbt: 'vis', on: !f.frame.closest('[hidden]') });
-    });
-    addEventListener('message', e => {
-      const f = frames.find(f => e.source === f.frame.contentWindow);
-      if (f && e.data?.vbt === 'h') f.frame.style.height = Math.max(f.min, Math.ceil(e.data.h)) + 'px';
-    });
 
     // ---- pages ----
     const rail = $('rail');
@@ -5105,9 +5803,10 @@
         placeKey();
         rail.querySelector('[aria-current]').scrollIntoView({ block: 'nearest', inline: 'center', behavior: animate ? 'smooth' : 'auto' });
         if (animate) window.scrollTo({ top: 0 });
-        for (const f of frames) { if (f.page === id) f.load(); f.post({ vbt: 'vis', on: f.page === id }); }
+        for (const g of games) g.show(g.page === id);
         imuWant();
         if (id === 'usb') { drawSpark(); drawCal(); }
+        if (id === 'level') levelUi();
       };
       if (animate && document.startViewTransition && !reduceMotion.matches) document.startViewTransition(swap);
       else swap();
@@ -5149,7 +5848,7 @@
       const p = $('bmSrc');
       p.textContent = src ? 'На живо, ' + src : 'Демо серия';
       p.className = 'pill ' + (src ? 'ok' : 'info');
-      for (const f of frames) f.post(linkMsg());
+      for (const g of games) g.post(linkMsg());
       imuWant();
       if (src !== lastSrc) { lastSrc = src; bloom.reset(); }
     }
@@ -5461,7 +6160,7 @@
     const USB_FILTERS = [{ usbVendorId: 0x2886 }, { usbVendorId: 0x239A }];   // Seeed, Adafruit (XIAO nRF52840 cores)
     const usb = {
       port: null, reader: null, piped: null, buf: '', seq: 0, lastTag: 'LOG',
-      lastTele: 0, teleTimes: [], bannerUntil: 0, fast: false, fwFast: false, lastLink: 0,
+      lastTele: 0, teleTimes: [], bannerUntil: 0, fast: false, fwFast: false, fwLevel: false, lastLink: 0,
       text: [], pending: [], flushQ: false, tags: new Set(), off: new Set(),
       history: [], hIdx: 0, qHist: [], lostHist: [], cal: [], calPeak: null,
       pp: new Map()
@@ -5547,6 +6246,7 @@
       usb.port = null;
       usb.reader = null;
       setUsbUi(false);
+      if (!levelChar) { lvl.on = false; levelUi(); }
       if (usbLive) { usbLive = false; refreshSource(); }
       toast('USB портът е затворен', 'warn');
     }
@@ -5592,6 +6292,7 @@
         usb.bannerUntil = performance.now() + 2500;
         const [maj, min] = fw[1].slice(1).split('.').map(Number);
         usb.fwFast = maj > 2 || (maj === 2 && min >= 4);
+        usb.fwLevel = maj > 2 || (maj === 2 && min >= 8);
         if (usb.fwFast) usbSend('U');   // every sample, not 5 Hz; harmless if already on
       }
       if (performance.now() < usb.bannerUntil) passportLine(line);
@@ -5650,6 +6351,7 @@
         if (!isBleConnected) bloom.reset();   // the tempo tunnel's clock changes too
         refreshSource();
       }
+      if (!levelChar) onLevelUsb(o.lv);
       if (isBleConnected || !o.quat || o.dist === undefined) return;   // Bluetooth has the 50 Hz stream
 
       // Rebuild the 20-byte Bluetooth packet so every view reads USB the same way
@@ -5931,8 +6633,152 @@
     }
     new ResizeObserver(() => { drawSpark(); drawCal(); }).observe($('usbCalCanvas'));
 
+    // =========================================================================
+    // LEVEL (firmware v2.8): the device as a spirit level. Flat (the panel to the sky) a bullseye,
+    // upright a vial; the bubble runs to the high side. The device calibrates itself by reversal:
+    // two points 180 deg apart on one spot, per face. With no device the pointer is the bubble.
+    // =========================================================================
+    const lvl = { on: false, edge: false, still: false, cal: false, step: 0, a: 0, b: 0, face: 4, msg: 0, pct: 0, rot: 0 };
+    const lvDemo = { a: 0, b: 0, edge: false }, lvDraw = { a: 0, b: 0, t: 0, run: false };
+    const LV_UP = ['страната срещу USB-C', 'USB-C', 'лазерът', 'краят срещу лазера', 'дисплеят', 'дъното'];
+    const lvCan = () => levelChar ? 'ble' : usb.port && usb.fwLevel ? 'usb' : '';
+    const lvLive = () => lvl.on && !!lvCan();
+    const lvS = t => t / (Math.abs(t) + 2);   // the scale: 0.5 deg a fifth of the way out, 2 deg half, never the rim
+    const lvDeg = t => Math.abs(t).toFixed(1).replace('.', ',') + '°';
+    const lvMm = t => { const m = Math.abs(Math.tan(t * Math.PI / 180) * 1000); return (m < 10 ? m.toFixed(1).replace('.', ',') : Math.round(m)) + ' mm/m'; };
+
+    function onLevel(dv) {   // LevelPacket, 10 bytes
+      if (dv.byteLength < 10) return;
+      const st = dv.getUint8(1), was = lvl.on, step0 = lvl.step;
+      Object.assign(lvl, { on: !!(st & 1), edge: !!(st & 2), still: !!(st & 4), cal: !!(st & 8), step: st >> 4 & 7,
+        a: dv.getInt16(2, true) / 100, b: dv.getInt16(4, true) / 100, face: dv.getUint8(6), msg: dv.getUint8(7), pct: dv.getUint8(8), rot: dv.getUint8(9) & 3 });
+      if (lvl.on && !was && location.hash !== '#level') location.hash = '#level';   // four taps on the box open this page
+      if (lvl.step !== step0 && lvl.step === 4) toast('Нивелирът е калибриран', 'ok');
+      if (lvl.step !== step0 && lvl.step === 5) toast('Калибрирането не стана', 'warn');
+      levelUi();
+    }
+    function onLevelUsb(s) {   // "lv=a,b,face,state" on the USB line while the level is on (no calMsg or progress there)
+      const dv = new DataView(new ArrayBuffer(10));
+      if (s) { const [a, b, f, st] = s.split(',').map(Number); dv.setUint8(1, st); dv.setInt16(2, a, true); dv.setInt16(4, b, true); dv.setUint8(6, f); }
+      if (s || lvl.on) onLevel(dv);
+    }
+    const levelCmd = n => levelChar ? sendCtrl([0x0A, n]).catch(() => {}) : usbSend('lLKk'[n]);   // 0 off, 1 on, 2 point, 3 cancel, 4 forget (Bluetooth)
+    $('btnLevelOn').addEventListener('click', () => levelCmd(lvl.on ? 0 : 1));
+    $('btnLevelCal').addEventListener('click', () => levelCmd(2));
+    $('btnLevelCancel').addEventListener('click', () => levelCmd(3));
+    $('btnLevelForget').addEventListener('click', () => { if (confirm('Да забравя ли калибровката на нивелира за всички страни?')) levelCmd(4); });
+
+    function levelUi() {
+      const can = lvCan(), live = lvLive(), s = live ? lvl.step : 0, edge = live ? lvl.edge : lvDemo.edge;
+      const a = live ? lvl.a : lvDemo.a, b = live ? lvl.b : lvDemo.b, pill = $('pLevel'), cal = $('pLevelCal'), on = $('btnLevelOn');
+      [pill.textContent, pill.className] = live ? (lvl.still ? ['Мери', 'pill ok'] : ['Мърда', 'pill warn'])
+        : can ? ['Изключен', 'pill'] : isBleConnected ? ['Нужен фърмуер v2.8', 'pill warn'] : ['Демо', 'pill'];
+      $('lvTitle').textContent = edge ? 'Тръбна либела' : 'Кръгла либела';
+      $('lvHint').textContent = live ? 'Мехурчето бяга към по-високата страна, като в истинска либела.'
+        : can ? 'Включи го оттук или почукай 4× по кутията.' : 'Без устройство: мишката е мехурчето, клик сменя кръгла и тръбна.';
+      on.disabled = !can; on.classList.toggle('on', live); on.textContent = live ? 'Изключи' : 'Включи на устройството';
+      $('lvLblA').textContent = edge ? 'По дължина' : 'Ляво-дясно';
+      $('lvLblB').textContent = edge ? 'Отвес' : 'Близо-далеч';
+      $('lvA').textContent = lvDeg(a); $('lvMmA').textContent = lvMm(a);
+      $('lvB').textContent = lvDeg(b); $('lvMmB').textContent = lvMm(b);
+      const tA = Math.abs(a) < 0.05 ? '' : `${a > 0 ? 'Десният' : 'Левият'} край е по-висок с ${lvDeg(a)}.`;
+      const tB = Math.abs(b) < 0.05 ? '' : edge ? `Лицето е наклонено ${b > 0 ? 'назад' : 'напред'} с ${lvDeg(b)}.` : `${b > 0 ? 'Близкият' : 'Далечният'} край е по-висок с ${lvDeg(b)}.`;
+      $('lvMeta').textContent = (tA || tB ? tA + ' ' + tB : 'Нивелирано.') + (live ? ` Нагоре: ${LV_UP[lvl.face] || '—'}.` : '');
+      [cal.textContent, cal.className] = !live ? ['—', 'pill'] : lvl.cal ? ['Калибриран', 'pill ok'] : ['Некалибриран', 'pill warn'];
+      for (const li of $('lvSteps').children) { const n = +li.dataset.s; li.className = s === 4 || (s && n < s) ? 'done' : n === s ? 'now' : ''; }
+      $('lvBar').style.width = (s === 1 ? lvl.pct / 2 : s === 2 ? 50 : s === 3 ? 50 + lvl.pct / 2 : s === 4 ? 100 : 0) + '%';
+      $('lvCalMsg').textContent = !can ? 'Калибрира се на самото устройство: свържи го по Bluetooth или USB (фърмуер v2.8).'
+        : s === 1 ? 'Мери първата точка. Не го мърдай.' : s === 2 ? 'Обърни го на 180° на същото място, после „Втора точка“.'
+        : s === 3 ? 'Мери втората точка. Не го мърдай.' : s === 4 ? 'Записано: грешката на сензора вече се изважда.'
+        : s === 5 ? ['', '', 'Не стана: мърдаше. Сложи го на твърдо и опитай пак.', 'Не стана: легна на друга страна.', 'Не стана: не е обърнат точно на 180° на същото място.'][lvl.msg] || 'Не стана. Опитай пак.'
+        : !live ? 'Включи нивелира и сложи устройството на страната, която ще калибрираш.'
+        : `${lvl.cal ? 'Калибрирано' : 'Още не е калибрирано'}, докато нагоре е ${LV_UP[lvl.face] || '—'}.`;
+      const c = $('btnLevelCal'); c.disabled = !can || s === 1 || s === 3; c.textContent = s === 1 || s === 3 ? 'Мери…' : s === 2 ? 'Втора точка' : 'Първа точка';
+      $('btnLevelCancel').disabled = !can || !(s >= 1 && s <= 3);
+      $('btnLevelForget').disabled = !levelChar;
+      lvMirror(live);
+      lvKick();
+    }
+
+    function lvMirror(live) {   // what the panel shows: the packet's own quarter turn; the demo as the panel would draw it
+      const cv = $('lvMirror'), tall = live && (lvl.rot & 1) === 1, f = newFrame();
+      if (tall !== cv.height > cv.width) { [cv.width, cv.height] = [cv.height, cv.width]; $('lvMirrorFrame').classList.toggle('portrait', tall); }
+      if (tall) [CW, CH] = [OH, OW];
+      drawLevel(f, live ? lvl : { ...lvDemo, step: 0 }, tall);
+      paint(cv, f);
+      CW = OW; CH = OH;
+      $('lvMirrorSub').textContent = live ? 'Живо: същото, което свети на устройството.' : 'Така ще изглежда на 0,91″ дисплея.';
+    }
+    function lvGeom(w, h, edge) {
+      if (!edge) { const R = Math.min(h * 0.45, w * 0.34), rb = R * 0.14; return { cx: w / 2, cy: h / 2, R, rb, travel: R - rb - 3 }; }
+      const W = Math.min(w * 0.88, 700), H = Math.min(h * 0.22, 74), bw = H * 1.5;
+      return { cx: w / 2, cy: h * 0.36, W, H, bw, travel: W / 2 - bw / 2 - H * 0.18 };
+    }
+    const lvCv = $('levelCanvas');
+    lvCv.addEventListener('pointermove', e => {
+      if (lvLive()) return;
+      const r = lvCv.getBoundingClientRect(), g = lvGeom(r.width, r.height, lvDemo.edge);
+      const dx = e.clientX - r.left - g.cx, dy = lvDemo.edge ? 0 : e.clientY - r.top - g.cy, d = Math.hypot(dx, dy);
+      const u = Math.min(0.95, d / g.travel), m = 2 * u / (1 - u);   // where the pointer is, the bubble goes: lvS inverted
+      lvDemo.a = d ? dx / d * m : 0; lvDemo.b = d ? dy / d * m : 0;
+      levelUi();
+    });
+    lvCv.addEventListener('pointerleave', () => { if (!lvLive()) { lvDemo.a = lvDemo.b = 0; levelUi(); } });
+    lvCv.addEventListener('pointerdown', () => { if (!lvLive()) { lvDemo.edge = !lvDemo.edge; lvDemo.a = lvDemo.b = 0; levelUi(); } });
+
+    function lvKick() { if (!lvDraw.run && !lvCv.closest('.page').hidden) { lvDraw.run = true; lvDraw.t = performance.now(); requestAnimationFrame(lvFrame); } }
+    function lvFrame(now) {
+      if (lvCv.closest('.page').hidden) { lvDraw.run = false; return; }
+      requestAnimationFrame(lvFrame);
+      const live = lvLive(), edge = live ? lvl.edge : lvDemo.edge, ta = live ? lvl.a : lvDemo.a, tb = live ? lvl.b : lvDemo.b;
+      const k = reduceMotion.matches ? 1 : 1 - Math.exp(-(now - lvDraw.t) / 90);   // the bubble glides, ~90 ms
+      lvDraw.t = now; lvDraw.a += (ta - lvDraw.a) * k; lvDraw.b += (tb - lvDraw.b) * k;
+      const dpr = devicePixelRatio || 1, w = lvCv.clientWidth, h = lvCv.clientHeight;
+      if (!w) return;
+      if (lvCv.width !== Math.round(w * dpr) || lvCv.height !== Math.round(h * dpr)) { lvCv.width = Math.round(w * dpr); lvCv.height = Math.round(h * dpr); }
+      const c = lvCv.getContext('2d'), cs = getComputedStyle(root), col = n => cs.getPropertyValue(n).trim();
+      const ink = col('--screen-ink'), dim = col('--screen-dim'), acc = col('--accent'), good = col('--green');
+      const level = edge ? Math.abs(ta) < 0.1 : Math.hypot(ta, tb) < 0.1, a = lvDraw.a, b = lvDraw.b, g = lvGeom(w, h, edge);
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+      c.font = `600 12px ${col('--font')}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const glass = (path) => { c.globalAlpha = 0.1; c.fillStyle = acc; path(); c.fill(); c.globalAlpha = 1; c.strokeStyle = dim; c.lineWidth = 1.5; path(); c.stroke(); };
+      const bubble = (x, y, rx, ry) => {
+        c.fillStyle = level ? good : acc; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.fill();
+        c.fillStyle = '#fff'; c.globalAlpha = 0.4; c.beginPath(); c.ellipse(x - rx * 0.3, y - ry * 0.38, rx * 0.42, ry * 0.24, 0, 0, 7); c.fill(); c.globalAlpha = 1;
+      };
+      const line = (x0, y0, x1, y1) => { c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+      const vial = (cx, cy, W, H, bw, travel, t, ticks) => {
+        glass(() => { c.beginPath(); c.roundRect(cx - W / 2, cy - H / 2, W, H, H / 2); });
+        c.strokeStyle = ink; c.lineWidth = 2;
+        for (const s of [-1, 1]) line(cx + s * (bw / 2 + travel * lvS(0.5)), cy - H / 2 + 5, cx + s * (bw / 2 + travel * lvS(0.5)), cy + H / 2 - 5);
+        if (ticks) {
+          c.strokeStyle = dim; c.fillStyle = dim; c.lineWidth = 1;
+          for (const d of [1, 2, 5]) for (const s of [-1, 1]) { const x = cx + s * travel * lvS(d); line(x, cy + H / 2 + 6, x, cy + H / 2 + 12); c.fillText(d + '°', x, cy + H / 2 + 24); }
+        }
+        bubble(cx + travel * lvS(t), cy, bw / 2, H * 0.32);
+      };
+      if (!edge) {
+        const { cx, cy, R, rb, travel } = g, disc = r => () => { c.beginPath(); c.arc(cx, cy, r, 0, 7); };
+        glass(disc(R));
+        c.globalAlpha = 0.4; line(cx - R, cy, cx + R, cy); line(cx, cy - R, cx, cy + R); c.globalAlpha = 1;
+        c.setLineDash([3, 5]); c.fillStyle = dim;
+        for (const d of [1, 2, 5]) { const r = travel * lvS(d); disc(r)(); c.stroke(); c.fillText(d + '°', cx + r * 0.74 + 10, cy - r * 0.74 - 6); }
+        c.setLineDash([]); c.strokeStyle = ink; c.lineWidth = 2; disc(rb + travel * lvS(0.5))(); c.stroke();
+        const m = Math.hypot(a, b), f = m ? travel * lvS(m) / m : 0;
+        bubble(cx + a * f, cy + b * f, rb, rb);
+      } else {
+        const { cx, cy, W, H, bw, travel } = g;
+        vial(cx, cy, W, H, bw, travel, a, true);
+        const W2 = W * 0.42, H2 = H * 0.55, bw2 = H2 * 1.5, y2 = Math.min(h - H2 / 2 - 12, cy + H / 2 + 40 + H2);
+        vial(cx, y2, W2, H2, bw2, W2 / 2 - bw2 / 2 - 4, b, false);
+        c.fillStyle = dim; c.textAlign = 'right'; c.fillText('отвес', cx - W2 / 2 - 12, y2);
+      }
+      if (level) { c.fillStyle = good; c.textAlign = 'center'; c.fillText('Нивелирано', w / 2, 16); }
+    }
+
     refreshSource();
     showPage(location.hash.slice(1), false);
+    requestAnimationFrame(mirrorTick);   // here, once the level code below the Display page exists
     requestAnimationFrame(() => requestAnimationFrame(() => rail.classList.remove('no-anim')));
   </script>
 </body>
