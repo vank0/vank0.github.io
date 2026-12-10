@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-spaces>
+<html lang="bg" data-spaces>
   <head>
     <meta charset="UTF-8" />
     <!-- FORTIVS Doctore: the trainer's app. Its own manifest and icon, so it
@@ -20,34 +20,34 @@
         try {
           var m = localStorage.getItem("gymlog.theme.v1");
           var t = m === "light" || m === "dark" ? m
-            : (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+            : (m === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
           document.documentElement.setAttribute("data-theme", t);
           var l = localStorage.getItem("gymlog.locale.v1");
-          document.documentElement.setAttribute("lang", l === "bg" ? "bg" : "en");
+          document.documentElement.setAttribute("lang", l === "en" ? "en" : "bg");
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="../gymos/assets/coach-KhaxgyAC.js"></script>
+    <script type="module" crossorigin src="../gymos/assets/coach-BpqOeDMM.js"></script>
     <link rel="modulepreload" crossorigin href="../gymos/assets/rolldown-runtime-hePW80VL.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/modulepreload-polyfill-P2Xu9kJm.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/react-D7Gq2U9M.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/pwa-CFQSTuzh.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/supabase-DWuhtgaR.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/gymos-gMp0gfFC.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/theme-BOpTrt6D.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/gymos-DX_czBx_.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/theme-B1FOEuaF.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/profile-BZHCTnbr.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/vbtCue-BZviwMFk.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/beep-DR1qwxpg.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/beep-DxrIrfcb.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/wakeLock-CMOfGiCd.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/doctoreUrl-BokZWg00.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/rpc-sAYj2Tz6.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/channel-DAKqFQwn.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/boardStore-BC4rR6Nw.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/BloomSvg-CLrzaQm0.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/boardStore-DkCViBam.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/BloomSvg-B6WPZQAi.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/barcodeDetector-DtjcAURB.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/QrScanner-DADXsD5D.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/QRCodeView-B8F9YRdz.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/pushCore-CYtPa5Gf.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/QrScanner-DJOQdNzU.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/QRCodeView-ByPXTwxV.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/pushCore-Curxx4A2.js">
     <link rel="stylesheet" crossorigin href="../gymos/assets/gymos-BnFddcrU.css">
     <link rel="stylesheet" crossorigin href="../gymos/assets/BloomSvg-D1JzwgTk.css">
     <link rel="stylesheet" crossorigin href="../gymos/assets/QrScanner-CsoO-2lD.css">
