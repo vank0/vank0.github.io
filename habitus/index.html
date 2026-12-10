@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Телосложение 3D</title>
+<meta name="claude:search" content="Интерактивни 3D модели на мъж (син) и жена (розова), чието телосложение следва ръст, тегло и процент мазнини в реалистични граници. Карта на дебелината на мастния слой, скелет със стави, които се влачат, за да поставиш телата в поза, и готови пози като Т-поза, крачка и клек. Прилича на 3D боди скенер и на манекен за пози.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<style>
+/* VOICE everyday, clinical-calm: a body-composition lab
+   IDEA a 3D body-scanner bay: two figures on turntables beside their tape readouts
+   PICTURE the two live bodies, large, with a fat-thickness heat map on demand
+   COLOUR studio white (graphite at night); the bodies' own blue and pink; heat yellow → crimson
+   TYPE IBM Plex Sans 600 titles + 400 text, tabular figures in readouts
+   LAYOUT laptop: men's panel | stage | women's panel; 720px: stage over two panels; phone: sticky stage, panels below */
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#0f1012);--ink:light-dark(#15171a,#ebebe8);--mute:light-dark(#585c63,#a0a5ac);--line:light-dark(#d8d8d3,#2c2e33);--card:light-dark(#ffffff,#18191c);--st1:light-dark(#ffffff,#24262b);--st2:light-dark(#e4e3de,#111215);--m:#3a76db;--f:#e0679e}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1400px;margin:0 auto;padding-left:max(4vw,16px);padding-right:max(4vw,16px)}
+header{padding-top:clamp(20px,3vw,40px);padding-bottom:16px}
+h1{font-weight:600;font-size:clamp(32px,4.2vw,46px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lede{margin:0;color:var(--mute);max-width:64ch}
+.lab{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "male" "female"}
+.stage{grid-area:stage;display:flex;flex-direction:column;height:min(64svh,640px);min-height:340px;border-radius:20px;background:radial-gradient(120% 90% at 50% 38%,var(--st1),var(--st2));overflow:hidden}
+.view{position:relative;flex:1;min-height:0}
+.view canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#c{touch-action:pan-y;cursor:grab;outline:none}
+#c:active{cursor:grabbing}
+#c.posing{touch-action:none}
+#c:focus-visible{box-shadow:inset 0 0 0 3px var(--ink)}
+#ov{pointer-events:none}
+.posebar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--line)}
+.poses{display:flex;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none}
+.poses button,.pill{flex:none;font:inherit;font-size:14px;min-height:38px;padding:0 11px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent);color:var(--ink);cursor:pointer}
+.poses button:hover,.pill:hover:not(:disabled){border-color:var(--mute)}
+.poses button:focus-visible,.pill:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pill:disabled{opacity:.45;cursor:default}
+.pill[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+.pill.icon{width:38px;padding:0;display:grid;place-items:center}
+.sep{flex:none;width:1px;align-self:stretch;margin:6px 4px;background:var(--line)}
+.toggles{display:flex;gap:8px;margin-left:auto}
+.bar{position:absolute;top:10px;left:10px;right:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;pointer-events:none}
+.bar>*{pointer-events:auto}
+.seg{display:flex;background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button,.chip{font:inherit;font-size:14px;border:0;background:transparent;color:var(--ink);padding:0 13px;min-height:38px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible,.chip:focus-visible,.switch input:focus-visible+i{outline:2px solid var(--ink);outline-offset:2px}
+.switch{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--card) 88%,transparent);border:1px solid var(--line);border-radius:999px;padding:0 6px 0 14px;min-height:44px;font-size:14px;font-weight:500;cursor:pointer}
+.switch input{position:absolute;opacity:0;width:1px;height:1px}
+.switch i{width:40px;height:24px;border-radius:12px;background:var(--line);position:relative;transition:background .2s}
+.switch i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--card);box-shadow:0 1px 2px #0004;transition:transform .2s}
+.switch input:checked+i{background:var(--ink)}
+#fat:checked+i{background:linear-gradient(90deg,#ffd35a,#f37020)}
+.switch input:checked+i::after{transform:translateX(16px)}
+.mocap{position:absolute;top:100%;right:0;margin-top:8px;width:min(180px,40%);display:flex;flex-direction:column;gap:6px}
+.mocap[hidden],.feed[hidden]{display:none}
+.feed{position:relative;aspect-ratio:4/3;border-radius:12px;overflow:hidden;background:#1d2330}
+.feed video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block}
+.say{position:absolute;inset:auto 0 0;margin:0;padding:14px 8px 6px;font-size:12px;line-height:1.3;color:#fff;background:linear-gradient(transparent,#000a)}
+.say:empty{display:none}
+.takes{display:flex;align-items:center;gap:6px}
+.takes .pill{display:flex;align-items:center;gap:6px;background:var(--card)}
+#rec svg{color:#d93025}
+.pill .off,.pill[aria-pressed=true] .on{display:none}
+.pill[aria-pressed=true] .off{display:inline}
+#rec[aria-pressed=true] svg{color:inherit}
+.clock{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.legend{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(300px,calc(100% - 24px));background:color-mix(in srgb,var(--card) 90%,transparent);border:1px solid var(--line);border-radius:14px;padding:8px 12px 6px;font-size:13px}
+.legend b{font-weight:500}
+.ramp{height:10px;border-radius:5px;margin:6px 0 2px;background:linear-gradient(90deg,#dfe3ea 0%,#ffe066 25%,#ffa21f 40%,#f2542d 70%,#b0173a)}
+.ticks{display:flex;justify-content:space-between;color:var(--mute);font-variant-numeric:tabular-nums}
+.hint{position:absolute;left:14px;bottom:10px;margin:0;font-size:13px;color:var(--mute)}
+.chip{position:absolute;right:12px;bottom:12px;background:var(--ink);color:var(--bg);font-weight:500}
+.legend:not([hidden])~.hint{display:none}
+.legend:not([hidden])~.chip{bottom:96px}
+.status{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:24px;text-align:center;color:var(--mute)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px 18px;--accent:var(--m)}
+#p-male{grid-area:male}
+#p-female{grid-area:female;--accent:var(--f)}
+.panel h2{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-size:22px;font-weight:600;letter-spacing:-.01em}
+.panel h2 .dot{width:14px;height:14px;border-radius:50%;background:var(--accent)}
+.panel h2 button{margin-left:auto;font:inherit;font-size:13px;font-weight:400;color:var(--mute);background:none;border:0;padding:8px 0 8px 8px;min-height:36px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.field{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 12px;margin-top:10px}
+.field label{font-weight:500}
+.num{display:flex;align-items:baseline;gap:6px;color:var(--mute);font-size:14px}
+.num input{width:4.6em;font:inherit;font-size:16px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:9px;padding:7px 9px;text-align:right;font-variant-numeric:tabular-nums}
+.num input:focus{outline:2px solid var(--accent);outline-offset:0;border-color:transparent}
+.num span{width:1.6em}
+.num input.nudge{animation:nudge 1.4s ease-out}
+@keyframes nudge{from{background:color-mix(in srgb,var(--accent) 35%,transparent)}}
+.field input[type=range]{grid-column:1/-1;width:100%;height:30px;margin:2px 0 0;cursor:pointer;-webkit-appearance:none;appearance:none;background:transparent}
+input[type=range]{--off:color-mix(in srgb,var(--line) 40%,transparent);--win:color-mix(in srgb,var(--mute) 45%,transparent);--trk:linear-gradient(90deg,var(--off) var(--a,0%),var(--accent) var(--a,0%) var(--p,50%),var(--win) var(--p,50%) var(--b,100%),var(--off) var(--b,100%))}
+input[type=range]::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--trk)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--accent);border:3px solid var(--card);box-shadow:0 1px 3px #0006}
+input[type=range]::-moz-range-track{height:6px;border-radius:3px;background:var(--trk)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--accent);border:3px solid var(--card);box-shadow:0 1px 3px #0006}
+input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.read{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:15px}
+.read dt{color:var(--mute)}
+.read dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.read .full{grid-column:1/-1;text-align:left;white-space:normal}
+.read dt.full{margin-top:4px}
+.note{margin:12px 0 0;font-size:14px;color:var(--mute);border-left:3px solid var(--accent);padding-left:10px}
+.how{padding-top:clamp(32px,5vw,64px);padding-bottom:clamp(32px,5vw,64px)}
+.how h2{font-size:clamp(26px,3vw,32px);font-weight:600;letter-spacing:-.02em;line-height:1.1;margin:0 0 18px}
+.cols{display:grid;gap:18px 40px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.cols p{margin:0;max-width:68ch}
+.cols b{font-weight:600}
+.src{margin:28px 0 0;padding:20px 0 0;border-top:1px solid var(--line);color:var(--mute);font-size:14px;columns:2 340px;column-gap:40px}
+.src li{margin:0 0 6px;break-inside:avoid}
+.src a{color:inherit}
+footer{color:var(--mute);font-size:14px;padding-bottom:32px}
+@media (min-width:600px) and (max-width:1279px){.lab{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"stage stage" "male female"}.stage{height:min(58svh,580px)}}
+@media (min-width:1280px){.lab{grid-template-columns:290px minmax(0,1fr) 290px;grid-template-areas:"male stage female";align-items:start}.stage{height:min(78svh,800px);position:sticky;top:12px}}
+@media (max-width:599px){.stage{position:sticky;top:0;z-index:2;height:56svh;border-radius:0 0 18px 18px;margin:0 calc(-1 * max(4vw,16px))}.hint{display:none}.bar{top:8px;left:8px;right:8px}.seg button{padding:0 8px}.switch{gap:8px;padding-left:12px}}
+@media (prefers-reduced-motion:reduce){.switch i,.switch i::after{transition:none}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Телосложение</h1>
+  <p class="lede">Мъж и жена в 3D, изградени по ръст, тегло и процент мазнини. Влачи, за да ги завъртиш; „Мазнини“ показва къде се трупат, „Скелет“ дава ставите, за да ги поставиш в поза, а „Камера“ ги кара да повтарят движенията ти.</p>
+</header>
+
+<main class="wrap lab">
+  <div class="stage">
+    <div class="view">
+      <canvas id="c" tabindex="0" aria-label="3D модели на мъж (син) и жена (розова) с телосложение по въведените стойности. Стрелките ги завъртат."></canvas>
+      <canvas id="ov" aria-hidden="true"></canvas>
+      <p class="status" id="status">Зареждане на моделите…</p>
+      <div class="bar">
+        <div class="seg" role="group" aria-label="Изглед">
+          <button type="button" data-yaw="0" aria-pressed="true">Отпред</button>
+          <button type="button" data-yaw="90" aria-pressed="false">Профил</button>
+          <button type="button" data-yaw="180" aria-pressed="false">Отзад</button>
+        </div>
+        <div class="toggles">
+          <label class="switch"><span>Мазнини</span><input type="checkbox" id="fat"><i aria-hidden="true"></i></label>
+          <label class="switch"><span>Скелет</span><input type="checkbox" id="skel"><i aria-hidden="true"></i></label>
+          <label class="switch"><span>Камера</span><input type="checkbox" id="camera"><i aria-hidden="true"></i></label>
+        </div>
+        <div class="mocap" id="mocap" hidden>
+          <div class="feed" id="feed"><video id="video" muted playsinline aria-label="Образът от камерата, огледален"></video><p class="say" id="say" role="status"></p></div>
+          <div class="takes">
+            <button type="button" class="pill" id="rec" aria-pressed="false" disabled><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><circle class="on" cx="12" cy="12" r="7" fill="currentColor"/><rect class="off" x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg><span>Запис</span></button>
+            <button type="button" class="pill icon" id="play" aria-pressed="false" aria-label="Пусни записа" disabled><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path class="on" d="M8 5.5v13l11-6.5z" fill="currentColor"/><rect class="off" x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
+            <span class="clock" id="clock"></span>
+          </div>
+        </div>
+      </div>
+      <div class="legend" id="legend" hidden>
+        <b>Дебелина на мастния слой</b>
+        <div class="ramp"></div>
+        <div class="ticks"><span>0</span><span>1</span><span>2</span><span>3</span><span>4+ cm</span></div>
+      </div>
+      <p class="hint" id="hint">Влачи за завъртане · клик върху тяло за отблизо</p>
+      <button type="button" class="chip" id="both" hidden>Двамата</button>
+    </div>
+    <div class="posebar" id="posebar" hidden>
+      <div class="poses" role="group" aria-label="Готови пози">
+        <button type="button" data-pose="rest">А-поза</button>
+        <button type="button" data-pose="relaxed">Стойка</button>
+        <button type="button" data-pose="tpose">Т-поза</button>
+        <button type="button" data-pose="walk">Крачка</button>
+        <button type="button" data-pose="squat">Клек</button>
+        <button type="button" data-pose="biceps">Бицепс</button>
+        <span class="sep" aria-hidden="true"></span>
+        <button type="button" data-hands="open">Длан</button>
+        <button type="button" data-hands="fist">Юмрук</button>
+      </div>
+      <button type="button" class="pill" id="link" aria-pressed="true" title="Позата на единия се повтаря при другия">Заедно</button>
+      <button type="button" class="pill icon" id="undo" disabled aria-label="Отмени" title="Отмени (Ctrl+Z)"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    </div>
+  </div>
+
+  <section class="panel" id="p-male" aria-labelledby="m-title">
+    <h2 id="m-title"><span class="dot" aria-hidden="true"></span>Мъж<button type="button" data-reset="male">По подразбиране</button></h2>
+    <div class="field"><label for="m-h">Ръст</label><span class="num"><input id="m-h" inputmode="decimal" autocomplete="off"><span>cm</span></span><input type="range" id="m-h-r" min="140" max="210" step="1" aria-label="Ръст на мъжа"></div>
+    <div class="field"><label for="m-w">Тегло</label><span class="num"><input id="m-w" inputmode="decimal" autocomplete="off"><span>kg</span></span><input type="range" id="m-w-r" min="30" max="200" step="0.5" aria-label="Тегло на мъжа"></div>
+    <div class="field"><label for="m-bf">Мазнини</label><span class="num"><input id="m-bf" inputmode="decimal" autocomplete="off"><span>%</span></span><input type="range" id="m-bf-r" min="3" max="55" step="0.5" aria-label="Процент мазнини на мъжа"></div>
+    <dl class="read">
+      <dt>ИТМ</dt><dd id="m-bmi">—</dd>
+      <dt>Мастна / чиста маса</dt><dd id="m-mass">—</dd>
+      <dt>FFMI</dt><dd id="m-ffmi">—</dd>
+      <dt>Категория (ACE)</dt><dd id="m-cat">—</dd>
+      <dt>Талия / ханш на модела</dt><dd id="m-tape">—</dd>
+      <dt class="full">Най-дебел слой</dt><dd class="full" id="m-dep">—</dd>
+    </dl>
+    <p class="note" id="m-note" hidden></p>
+  </section>
+
+  <section class="panel" id="p-female" aria-labelledby="f-title">
+    <h2 id="f-title"><span class="dot" aria-hidden="true"></span>Жена<button type="button" data-reset="female">По подразбиране</button></h2>
+    <div class="field"><label for="f-h">Ръст</label><span class="num"><input id="f-h" inputmode="decimal" autocomplete="off"><span>cm</span></span><input type="range" id="f-h-r" min="140" max="210" step="1" aria-label="Ръст на жената"></div>
+    <div class="field"><label for="f-w">Тегло</label><span class="num"><input id="f-w" inputmode="decimal" autocomplete="off"><span>kg</span></span><input type="range" id="f-w-r" min="30" max="200" step="0.5" aria-label="Тегло на жената"></div>
+    <div class="field"><label for="f-bf">Мазнини</label><span class="num"><input id="f-bf" inputmode="decimal" autocomplete="off"><span>%</span></span><input type="range" id="f-bf-r" min="10" max="60" step="0.5" aria-label="Процент мазнини на жената"></div>
+    <dl class="read">
+      <dt>ИТМ</dt><dd id="f-bmi">—</dd>
+      <dt>Мастна / чиста маса</dt><dd id="f-mass">—</dd>
+      <dt>FFMI</dt><dd id="f-ffmi">—</dd>
+      <dt>Категория (ACE)</dt><dd id="f-cat">—</dd>
+      <dt>Талия / ханш на модела</dt><dd id="f-tape">—</dd>
+      <dt class="full">Най-дебел слой</dt><dd class="full" id="f-dep">—</dd>
+    </dl>
+    <p class="note" id="f-note" hidden></p>
+  </section>
+</main>
+
+<section class="wrap how" aria-labelledby="how-title">
+  <h2 id="how-title">Как е сметнато</h2>
+  <div class="cols">
+    <p><b>Форма.</b> Девет изваяни форми на мъж и девет на жена от MakeHuman: от изпосталяла през средна и атлетична до затлъстяла и културистка. Всяка има място в равнината ИТМ – % мазнини; процентът ѝ е измерен с шивашки метър върху самата форма (US Navy и RFM). Твоите числа попадат в триъгълник от три форми и тялото е тяхна смес.</p>
+    <p><b>Тегло.</b> Обемът на модела е точно тегло ÷ плътност по Siri плюс въздуха в белите дробове (функционален остатъчен капацитет). Ръстът е точен. Ако смесицата не дава точния обем, тялото се разширява или стеснява хоризонтално; при обичайни стойности с под 1 %.</p>
+    <p><b>Мазнини.</b> Картата разпределя запасните мазнини (всичко над есенциалните 3 % при мъжете и 12 % при жените, по 0,9 kg на литър) по типичните депа на пола: андроиден тип при мъжете (корем, кръст, гърди, гръб), гиноиден при жените (ханш, седалище, бедра). Цветът е дебелината на слоя в сантиметри. Делът по зони съвпада с DXA данни: при мъжете около 55 % в торса, 31 % в краката и 12 % в ръцете; при жените 49, 42 и 8 %. Гърдите при жените са предимно мастна тъкан, но тя се брои главно към есенциалните (полово специфични) мазнини, затова на картата са по-бледи.</p>
+    <p><b>Скелет.</b> Скелетът по подразбиране на MakeHuman (CC0, 163 кости), свит до 49: таз, гръбнак, гърди, врат, глава, ключици, ръце, длани, бедра, подбедрици, стъпала и по три фаланги на всеки пръст. Ставите следват ръста и пола, а кожата се движи по тежестите на MakeHuman. Влаченето на китка или глезен сгъва целия крайник (обратна кинематика). Пръстите се виждат, щом приближиш ръката. Тялото винаги стъпва на пода с най-ниската си точка. При силно сгъване кожата около ставите изтънява: ограничение на най-простия метод за деформация (linear blend skinning).</p>
+    <p><b>Движение.</b> Всяка става има клиничния си обхват (AAOS, Soucie 2011, Hume 1990). Лакът, коляно и фаланги са панти и се сгъват само накъдето могат; рамо, тазобедрена става, китка, глезен и гръбнак остават в анатомичен конус и в граница на завъртане. Крайната фаланга следва средната с около 2/3 от сгъването ѝ, както при истинската ръка. Над 30° вдигане на ръката раменният пояс се вдига с нея (скапулохумерален ритъм). Центърът на тежестта (масите на сегментите по de Leva) стои над стъпалата: тазът се измества, а ако не стига, тялото се накланя до 8° над глезените. Стъпка, която тялото не може да удържи, не се изпълнява. Части на тялото не минават една през друга: всяка кост носи обем, изрязан от собствената ѝ кожа; ръката се отмества при рамото, а кракът и торсът спират там, където докоснат. Затова по-пълното тяло държи ръцете по-встрани и кляка по-плитко. Ограничения: подлакътницата не се завърта (няма пронация), меките тъкани само се допират, без да се притискат, а равновесието е приближено (стъпалата са правоъгълници).</p>
+    <p><b>Камера.</b> „Камера“ пуска уебкамерата и телата повтарят движенията ти като в огледало: вдигнеш ли дясната ръка, вдига се ръката от същата страна на екрана. Тялото и ръцете се разпознават с MediaPipe на Google (BlazePose и MediaPipe Hands) направо в браузъра; образът не напуска устройството, сваля се само разпознаването (около 20 MB, веднъж). От 33 точки на тялото се смятат посоките на костите, от 21 точки на всяка ръка — сгъването на пръстите, а шумът се изглажда с филтъра 1€. Позата минава през същите граници, равновесие и колизии като при влаченето, затова тялото не прави невъзможното: по-тежкото кляка по-плитко от теб. Жестовете (юмрук, длан, палец нагоре или надолу, победа) се изписват под образа. „Запис“ пази до минута движение, а „Пусни“ го повтаря на избраното тяло или на двете; записът живее до презареждане на страницата. Ограничения: посоката към и от камерата е най-неточна, подлакътницата не се завърта, а краката стоят в покой, ако не се виждат.</p>
+    <p><b>Проверка.</b> Обиколките, измерени върху генерираното тяло, връщат въведения процент мазнини: средното от формулите US Navy и RFM е в рамките на 1–4 пункта при обичайни стойности.</p>
+    <p><b>Граници.</b> Числата остават реалистични: ИТМ от 15 до 45 при мъжете и до 42 при жените, индекс на чистата маса (FFMI) 14–28 при мъжете и 12–22 при жените. Ако промяна излезе извън тях, другото число се коригира и бележка казва защо. Моделите са на млад възрастен (около 25 г.) без етнически черти. С възрастта мазнините се изместват към корема; това не е отчетено. Крайните комбинации са приближени. Това е визуализация, не медицинска оценка.</p>
+  </div>
+  <ol class="src">
+    <li>MakeHuman: базова мрежа и морф таргети, CC0 1.0. <a href="https://github.com/makehumancommunity/makehuman">github.com/makehumancommunity/makehuman</a></li>
+    <li>Siri W. E. Body composition from fluid spaces and density (1961). Nutrition, 1993. <a href="https://pubmed.ncbi.nlm.nih.gov/8286893/">PubMed 8286893</a></li>
+    <li>Hodgdon J. A., Beckett M. B. Prediction of percent body fat for U.S. Navy men and women from body circumferences and height. Naval Health Research Center, 1984.</li>
+    <li>Woolcott O. O., Bergman R. N. Relative fat mass (RFM) as a new estimator of whole-body fat percentage. Sci Rep, 2018. <a href="https://doi.org/10.1038/s41598-018-29362-1">doi:10.1038/s41598-018-29362-1</a></li>
+    <li>Kelly T. L., Wilson K. E., Heymsfield S. B. DXA body composition reference values from NHANES. PLoS One, 2009. <a href="https://doi.org/10.1371/journal.pone.0007038">doi:10.1371/journal.pone.0007038</a></li>
+    <li>Quanjer P. H. et al. Lung volumes and forced ventilatory flows. Eur Respir J, 1993. <a href="https://doi.org/10.1183/09041950.005s1693">doi:10.1183/09041950.005s1693</a></li>
+    <li>Kouri E. M. et al. Fat-free mass index in users and nonusers of anabolic-androgenic steroids. Clin J Sport Med, 1995. <a href="https://doi.org/10.1097/00042752-199510000-00003">doi:10.1097/00042752-199510000-00003</a></li>
+    <li>American Council on Exercise: категории по процент мазнини.</li>
+    <li>American Academy of Orthopaedic Surgeons. Joint Motion: Method of Measuring and Recording. 1965.</li>
+    <li>Soucie J. M. et al. Range of motion measurements: reference values and a database for comparison studies. Haemophilia, 2011. <a href="https://doi.org/10.1111/j.1365-2516.2010.02399.x">doi:10.1111/j.1365-2516.2010.02399.x</a></li>
+    <li>Hume M. C. et al. Functional range of motion of the joints of the hand. J Hand Surg Am, 1990; 15(2): 240–243.</li>
+    <li>Rijpkema H., Girard M. Computer animation of knowledge-based human grasping. SIGGRAPH, 1991.</li>
+    <li>Inman V. T., Saunders J. B., Abbott L. C. Observations on the function of the shoulder joint. J Bone Joint Surg, 1944; 26(1): 1–30.</li>
+    <li>Ludewig P. M. et al. Motion of the shoulder complex during multiplanar humeral elevation. J Bone Joint Surg Am, 2009. <a href="https://doi.org/10.2106/JBJS.G.01483">doi:10.2106/JBJS.G.01483</a></li>
+    <li>de Leva P. Adjustments to Zatsiorsky-Seluyanov's segment inertia parameters. J Biomech, 1996. <a href="https://doi.org/10.1016/0021-9290(95)00178-6">doi:10.1016/0021-9290(95)00178-6</a></li>
+    <li>Bazarevsky V. et al. BlazePose: on-device real-time body pose tracking. CVPR Workshop on Computer Vision for AR/VR, 2020. <a href="https://arxiv.org/abs/2006.10204">arXiv:2006.10204</a></li>
+    <li>Zhang F. et al. MediaPipe Hands: on-device real-time hand tracking. CVPR Workshop on Computer Vision for AR/VR, 2020. <a href="https://arxiv.org/abs/2006.10214">arXiv:2006.10214</a></li>
+    <li>Casiez G., Roussel N., Vogel D. 1€ filter: a simple speed-based low-pass filter for noisy input in interactive systems. CHI, 2012. <a href="https://doi.org/10.1145/2207676.2208639">doi:10.1145/2207676.2208639</a></li>
+  </ol>
+</section>
+
+<footer class="wrap">Формите са от MakeHuman (CC0 1.0). Визуализация, не медицинска оценка.</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
