@@ -260,7 +260,14 @@
     .lv-steps li.now::marker { color: var(--accent); font-weight: 700; }
     .lv-steps li.done::marker { content: "✓  "; color: var(--green); }
     .lv-col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
-    #lvMirrorFrame.portrait canvas { height: 240px; }
+    #lvMirrorFrame.portrait canvas, #ruMirrorFrame.portrait canvas { height: 240px; }
+    #rulerCanvas { height: clamp(150px, 16vw, 200px); touch-action: none; cursor: crosshair; }
+    #ruCalMm { width: 84px; }
+    .ru-read { display: flex; align-items: baseline; gap: 8px; font: 600 clamp(48px, 7vw, 72px)/1 var(--display); letter-spacing: -0.04em; font-variant-numeric: tabular-nums; }
+    .ru-read small { font: 500 18px var(--font); color: var(--muted); letter-spacing: 0; }
+    .ru-read.held { color: var(--accent); }
+    .ru-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; }
+    .ru-list li::marker { color: var(--muted); }
     .lv-bar { height: 8px; border-radius: 4px; box-shadow: var(--press); overflow: hidden; }
     .lv-bar i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent); transition: width .2s var(--ease); }
 
@@ -675,6 +682,7 @@
       <a href="#space"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>3D</a>
       <a href="#sense"><svg viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4"/></svg>Сензори</a>
       <a href="#level"><svg viewBox="0 0 24 24"><rect x="2.5" y="8" width="19" height="8" rx="4"/><circle cx="13.5" cy="12" r="2"/><path d="M9 8v8M15 8v8"/></svg>Нивелир</a>
+      <a href="#ruler"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="12" height="12" rx="3"/><circle cx="8.5" cy="12" r="2.5"/><path d="M14.5 14.5h7v3.5h-7M17.5 14.5v-2M20.5 14.5v-2"/></svg>Рулетка</a>
       <a href="#oled"><svg viewBox="0 0 24 24"><rect x="2.5" y="7" width="19" height="10" rx="2.5"/><path d="M6.5 12h5M14.5 12h3"/></svg>Дисплей</a>
       <a href="#diag"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>Здраве</a>
       <a href="#usb"><svg viewBox="0 0 24 24"><path d="M12 2.5v13"/><path d="M9 5.5l3-3 3 3"/><circle cx="12" cy="18.5" r="2.5"/><path d="M12 12.5l-5-3v-2.5M12 10.5l5-2.5V6"/><rect x="5.6" y="5" width="2.8" height="2.4" rx=".5"/><circle cx="17" cy="5.2" r="1.3"/></svg>USB</a>
@@ -1163,12 +1171,71 @@
         </div>
       </section>
 
+      <!-- ============================== РУЛЕТКА ============================== -->
+      <section class="page" data-page="ruler" aria-label="Рулетка" hidden>
+        <div class="page-head">
+          <div>
+            <h2>Рулетка</h2>
+            <p>Лазерът мери до около 4 m (фърмуер v2.9). От режим VBT почукай 3× по кутията, от нивелира 2×, или я включи оттук. Нулата е на задния ръб на кутийката: опри го в стената и мери до отсрещната.</p>
+          </div>
+          <span id="pRuler" class="pill">Демо</span>
+        </div>
+        <div class="grid2">
+          <div class="card">
+            <div class="row-between">
+              <div><h3>Разстояние</h3><p class="sub" id="ruHint">Без устройство: мишката е целта, клик задържа мярката.</p></div>
+              <button class="btn btn-sm" id="btnRulerOn" disabled>Включи на устройството</button>
+            </div>
+            <div class="ru-read" id="ruRead" aria-live="polite"><span id="ruVal">1,234</span><small>m</small></div>
+            <div class="mono" id="ruState">Демо</div>
+            <div class="screen"><canvas id="rulerCanvas"></canvas></div>
+            <dl class="stats">
+              <div><dt>Хоризонтално</dt><dd><span id="ruH">—</span><small>m</small></dd></div>
+              <div><dt>Височина</dt><dd><span id="ruV">—</span><small>m</small></dd></div>
+            </dl>
+            <div class="controls">
+              <button class="btn btn-sm btn-primary" id="btnRulerHold">Мери</button>
+              <button class="btn btn-sm" id="btnRulerBack" aria-pressed="true">От задния ръб</button>
+              <button class="btn btn-sm" id="btnRulerFront" aria-pressed="false">От предния ръб</button>
+            </div>
+            <div class="mono" id="ruMeta">—</div>
+          </div>
+          <div class="lv-col">
+          <div class="card">
+            <div class="row-between">
+              <div><h3>На дисплея</h3><p class="sub" id="ruMirrorSub">Така ще изглежда на 0,91″ дисплея.</p></div>
+            </div>
+            <div class="oled-frame" id="ruMirrorFrame"><canvas id="ruMirror" width="512" height="128"></canvas></div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <div><h3>Записани</h3><p class="sub">Всяка задържана мярка. От последните две излиза площ, от последните три обем.</p></div>
+              <button class="btn btn-sm" id="btnRulerClear" disabled>Изчисти</button>
+            </div>
+            <ol class="ru-list" id="ruList"></ol>
+            <div class="mono" id="ruCalc">Още няма задържани мерки.</div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <div><h3>Калибриране</h3><p class="sub">Сложи устройството на точно известно разстояние от стена, например 1000 mm по ролетка от същия ръб, и го въведи. Разликата се пази във флаш паметта.</p></div>
+              <span id="pRulerCal" class="pill">—</span>
+            </div>
+            <div class="controls">
+              <label>Истинско <input type="number" id="ruCalMm" min="30" max="4000" step="1" value="1000" /> mm</label>
+              <button class="btn btn-sm btn-primary" id="btnRulerCal" disabled>Калибрирай</button>
+              <button class="btn btn-sm" id="btnRulerForget" disabled>Забрави</button>
+            </div>
+          </div>
+          </div>
+        </div>
+      </section>
+
       <!-- ============================== НИВЕЛИР ============================== -->
       <section class="page" data-page="level" aria-label="Нивелир" hidden>
         <div class="page-head">
           <div>
             <h2>Нивелир</h2>
-            <p>Устройството става либела (фърмуер v2.8). Легнало с дисплея нагоре показва мехурче в кръг, изправено на ръб показва тръбичка. Почукай 4× по кутията или го включи оттук: на дисплея и тук се вижда едно и също, до 0,1°.</p>
+            <p>Устройството става либела (фърмуер v2.8). Легнало с дисплея нагоре показва мехурче в кръг, изправено на ръб показва тръбичка. От режим VBT почукай 2× по кутията или го включи оттук: на дисплея и тук се вижда едно и също, до 0,1°.</p>
           </div>
           <span id="pLevel" class="pill">Демо</span>
         </div>
@@ -1198,9 +1265,9 @@
               <span id="pLevelCal" class="pill">—</span>
             </div>
             <ol class="lv-steps" id="lvSteps">
-              <li data-s="1"><b>Първа точка.</b> Сложи го на твърда повърхност, опри ръба му в линия и натисни „Първа точка“ (или чукни 2×). Секунда не го мърдай.</li>
+              <li data-s="1"><b>Първа точка.</b> Сложи го на твърда повърхност, опри ръба му в линия и натисни „Първа точка“ (или чукни веднъж). Секунда не го мърдай.</li>
               <li data-s="2"><b>Обърни го на 180°.</b> На същото място, с ръба в същата линия. Жироскопът проверява, че е точно половин оборот.</li>
-              <li data-s="3"><b>Втора точка.</b> Натисни „Втора точка“ или чукни 2×.</li>
+              <li data-s="3"><b>Втора точка.</b> Натисни „Втора точка“ или чукни веднъж.</li>
             </ol>
             <div class="lv-bar"><i id="lvBar"></i></div>
             <div class="mono" id="lvCalMsg">—</div>
@@ -1294,7 +1361,7 @@
             </div>
             <div class="keys" id="usbKeys">
               <button class="key" data-cmd="T" disabled><kbd>T</kbd><b>Сензори</b><small>Температури, 6D, крачки, шаблони, NFC</small></button>
-              <button class="key" data-cmd="D" disabled><kbd>D</kbd><b>Диагностика</b><small>Като 3 почуквания: обобщение на екрана</small></button>
+              <button class="key" data-cmd="D" disabled><kbd>D</kbd><b>Диагностика</b><small>Като 4 почуквания: обобщение на екрана</small></button>
               <button class="key" data-cmd="F" disabled><kbd>F</kbd><b>Намери</b><small>Пищи и мига; пак F спира</small></button>
               <button class="key" data-cmd="P" disabled><kbd>P</kbd><b>Крачкомер</b><small>Пуска или спира, с нулиране</small></button>
               <button class="key" data-cmd="M" disabled><kbd>M</kbd><b>Тест микрофон</b><small>2 s запис на нивото</small></button>
@@ -2023,6 +2090,7 @@
     const VBT_AUDIO_CHAR_UUID   = '76627408-1fb5-459e-8fcc-c5c9c331914b'; // v1.9: live PDM mic (IMA-ADPCM)
     const VBT_SENSORS_CHAR_UUID = '76627409-1fb5-459e-8fcc-c5c9c331914b'; // v2.0: 2x temp, 6D, taps, sigMot, pedo, KWS, NFC
     const VBT_LEVEL_CHAR_UUID   = '7662740a-1fb5-459e-8fcc-c5c9c331914b'; // v2.8: the spirit level, 20 Hz while it is on
+    const VBT_RULER_CHAR_UUID   = '7662740b-1fb5-459e-8fcc-c5c9c331914b'; // v2.9: the laser tape, every look while it is on
 
     const RANGE_LABELS = {
       0: ['OK', 'ok'],
@@ -2201,6 +2269,7 @@
     let audioChar = null;   // v1.9: live PDM microphone; powered off until subscribed
     let sensorsChar = null; // v2.0: onboard extras (temps, 6D, taps, sigMotion, pedometer, KWS, NFC)
     let levelChar = null;   // v2.8: the spirit level
+    let rulerChar = null;   // v2.9: the laser tape
     let imuChar = null, imuOn = false;   // v1.4: the 100 Hz gyro, only while the wand or the air mouse is on screen
     let wakeLock = null;
     let isBleConnected = false;
@@ -2267,7 +2336,7 @@
       $('btnFind').disabled = !connected;
       $('btnSleep').disabled = !connected;
       $('btnRec').disabled = !connected;
-      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); stopMic(true); audioChar = null; setMicUi(false); sensorsChar = null; resetSensorsUi(false); imuChar = null; imuOn = false; levelChar = null; lvl.on = false; levelUi(); }
+      if (!connected) { displayChar = null; hasDisplay = false; setDisplayPill('off'); resetHealth(); logChar = null; setLogUi(false); stopMic(true); audioChar = null; setMicUi(false); sensorsChar = null; resetSensorsUi(false); imuChar = null; imuOn = false; levelChar = null; lvl.on = false; levelUi(); rulerChar = null; ru.on = false; rulerUi(); }
       $('btnEditSend').disabled = !connected;
       $('vStatus').textContent = connected ? 'BLE: ' + (bleDevice?.name || 'Fortivs-VBT') : 'BLE: прекъснат';
       if (!connected) {
@@ -2342,6 +2411,11 @@
           levelChar.addEventListener('characteristicvaluechanged', (e) => onLevel(e.target.value));
           await levelChar.startNotifications();
         } catch (_) { levelChar = null; }
+        try {
+          rulerChar = await service.getCharacteristic(VBT_RULER_CHAR_UUID);
+          rulerChar.addEventListener('characteristicvaluechanged', (e) => onRuler(e.target.value));
+          await rulerChar.startNotifications();
+        } catch (_) { rulerChar = null; }
         levelUi();
 
         lastSeq16 = null;
@@ -4277,7 +4351,7 @@
       } else if (v.step === 2) {
         text(f, 15, 2, 'ЗАВЪРТИ НА 180'); rframe(f, 15 + textWidth('ЗАВЪРТИ НА 180') + 2, 2, 3, 3);
         text(f, mid('НА СЪЩОТО МЯСТО'), 12, 'НА СЪЩОТО МЯСТО');
-        text(f, mid('И ЧУКНИ 2 ПЪТИ'), 23, 'И ЧУКНИ 2 ПЪТИ');
+        text(f, mid('И ЧУКНИ ВЕДНЪЖ'), 23, 'И ЧУКНИ ВЕДНЪЖ');
       } else if (v.step === 4) text(f, mid('ГОТОВО', 3), 5, 'ГОТОВО', 3);
       else {
         text(f, mid('ОТНОВО', 2), 1, 'ОТНОВО', 2);
@@ -4291,7 +4365,7 @@
         frame(f, 1, 58, 30, 7); fill(f, 3, 60, Math.trunc(26 * v.pct / 100), 3);
       } else if (v.step === 2) {
         textC(f, 20, 'ВЪРТИ'); text(f, 4, 32, '180'); rframe(f, 23, 32, 3, 3);
-        textC(f, 56, 'ЧУКНИ'); textC(f, 68, 'ДВА'); textC(f, 80, 'ПЪТИ');
+        textC(f, 56, 'ЧУКНИ'); textC(f, 68, '1 ПЪТ');
       } else if (v.step === 4) textC(f, 56, 'ДОБРЕ');
       else {
         textC(f, 40, 'ПАК');
@@ -4301,6 +4375,30 @@
       }
     }
     const drawLevel = (f, v, tall) => (v.step ? (tall ? drawLevelCalP : drawLevelCal) : v.edge ? (tall ? drawLevelTubeP : drawLevelTube) : (tall ? drawLevelFlatP : drawLevelFlat))(f, v);
+
+    // ---- v2.9: the tape, a 1:1 port of the sketch's drawRuler / drawRulerP; v: valid, held, measuring, front, shutter, noLaser, mm, elev ----
+    const fmtMeters = mm => { mm = Math.min(mm, 9999); return `${Math.trunc(mm / 1000)},${String(mm % 1000).padStart(3, '0')}`; };
+    function drawRulerW(f, v) {
+      if (v.shutter) { text(f, Math.trunc((OW - textWidth('ОТВОРИ', 2)) / 2), 1, 'ОТВОРИ', 2); text(f, Math.trunc((OW - textWidth('КАПАЧЕТО')) / 2), 22, 'КАПАЧЕТО'); return; }
+      rframe(f, 1, 8, 11, 5); fill(f, v.front ? 11 : 1, 5, 1, 11);   // the box from the side, a bar on the edge it measures from
+      text(f, text(f, 16, 1, v.held || v.valid ? fmtMeters(v.mm) : '-,---', 3) + 1, 8, 'm', 2);
+      text(f, 1, 24, v.noLaser ? 'ЛАЗЕРЪТ ЛИПСВА' : v.measuring ? 'МЕРЯ...' : v.held ? 'ЗАДЪРЖАНО' : v.valid ? 'НА ЖИВО' : 'НЯМА ОТРАЖЕНИЕ');
+      if (!v.noLaser && (v.held || v.valid)) deg(f, 125 - (textWidth(fmtDeg(v.elev)) + 4), 24, v.elev);
+    }
+    function drawRulerP(f, v) {
+      if (v.shutter) { textC(f, 40, 'КАПАК'); textC(f, 52, 'ЗАТВ.'); return; }
+      if (v.noLaser) { textC(f, 40, 'НЯМА'); textC(f, 52, 'ЛАЗЕР'); return; }
+      textC(f, 2, v.front ? 'ПРЕД' : 'ЗАД');
+      if (v.held || v.valid) {
+        const mm = Math.min(v.mm, 9999), x = Math.trunc((CW - 26) / 2);
+        text(f, x, 14, String(Math.trunc(mm / 1000)), 4);
+        text(f, x + 21, 35, 'm');
+        text(f, 0, 50, String(mm % 1000).padStart(3, '0'), 2, true, 11);
+        textC(f, 67, 'mm');
+      } else { textC(f, 40, 'НЯМА'); textC(f, 52, 'ЕХО'); }
+      textC(f, 112, v.measuring ? 'МЕРЯ' : v.held ? 'СТОП' : v.valid ? 'ЖИВО' : '');
+    }
+    const drawRuler = (f, v, tall) => (tall ? drawRulerP : drawRulerW)(f, v);
 
     function paint(canvas, f, grid = false) {
       const g = canvas.getContext('2d'), S = canvas.width / CW;
@@ -4321,16 +4419,17 @@
       if (mirror.scene === 'stop' && age > 3000) { mirror.scene = 'reps'; mirror.since = now; }
       if (mirror.scene === 'rest' && age / 1000 >= mirror.rest) { mirror.scene = 'go'; mirror.since = now; }
       if ((mirror.scene === 'go' && age > 3000) || (mirror.scene === 'reps' && age > 30000) || (mirror.scene === 'custom' && age / 1000 >= mirror.customSec)) mirror.scene = 'off';
-      const found = !mirror.find && mirror.foundAt && now - mirror.foundAt < 2500, level = lvLive();
+      const found = !mirror.find && mirror.foundAt && now - mirror.foundAt < 2500, level = lvLive(), ruler = ruLive();
       $('mirrorFrame').classList.toggle('breathing', mirror.find);
-      $('mirrorFrame').classList.toggle('blank', !mirror.find && !found && !level && mirror.scene === 'off' && now >= mirror.statusUntil);
+      $('mirrorFrame').classList.toggle('blank', !mirror.find && !found && !level && !ruler && mirror.scene === 'off' && now >= mirror.statusUntil);
       // v2.5: on a short end the upright scenes; the custom picture stays wide (the device picks 0 or 180)
-      const turn = mirrorRotation(now), custom = !mirror.find && !found && !level && mirror.scene === 'custom';
+      const turn = mirrorRotation(now), custom = !mirror.find && !found && !level && !ruler && mirror.scene === 'custom';
       const tall = !custom && (turn & 1) === 1, cv = $('mirrorCanvas');
       if (tall !== cv.height > cv.width) { [cv.width, cv.height] = [cv.height, cv.width]; $('mirrorFrame').classList.toggle('portrait', tall); }
       if (tall) [CW, CH] = [OH, OW];
       if (mirror.find) (tall ? drawFindP : drawFind)(f, now - mirror.findSince, mirror.findRssi);
       else if (found) (tall ? drawFoundP : drawFound)(f);
+      else if (ruler) drawRuler(f, ru, tall);
       else if (level) drawLevel(f, lvl, tall);
       else if (mirror.scene === 'reps') (tall ? drawRepsP : drawReps)(f, mirror.sc);
       else if (mirror.scene === 'stop') (tall ? drawStopP : drawStop)(f, mirror.sc, Math.floor(age / 333) % 2 === 0);
@@ -5807,6 +5906,7 @@
         imuWant();
         if (id === 'usb') { drawSpark(); drawCal(); }
         if (id === 'level') levelUi();
+        if (id === 'ruler') rulerUi();
       };
       if (animate && document.startViewTransition && !reduceMotion.matches) document.startViewTransition(swap);
       else swap();
@@ -6160,7 +6260,7 @@
     const USB_FILTERS = [{ usbVendorId: 0x2886 }, { usbVendorId: 0x239A }];   // Seeed, Adafruit (XIAO nRF52840 cores)
     const usb = {
       port: null, reader: null, piped: null, buf: '', seq: 0, lastTag: 'LOG',
-      lastTele: 0, teleTimes: [], bannerUntil: 0, fast: false, fwFast: false, fwLevel: false, lastLink: 0,
+      lastTele: 0, teleTimes: [], bannerUntil: 0, fast: false, fwFast: false, fwLevel: false, fwRuler: false, lastLink: 0,
       text: [], pending: [], flushQ: false, tags: new Set(), off: new Set(),
       history: [], hIdx: 0, qHist: [], lostHist: [], cal: [], calPeak: null,
       pp: new Map()
@@ -6247,6 +6347,7 @@
       usb.reader = null;
       setUsbUi(false);
       if (!levelChar) { lvl.on = false; levelUi(); }
+      if (!rulerChar) { ru.on = false; rulerUi(); }
       if (usbLive) { usbLive = false; refreshSource(); }
       toast('USB портът е затворен', 'warn');
     }
@@ -6293,6 +6394,7 @@
         const [maj, min] = fw[1].slice(1).split('.').map(Number);
         usb.fwFast = maj > 2 || (maj === 2 && min >= 4);
         usb.fwLevel = maj > 2 || (maj === 2 && min >= 8);
+        usb.fwRuler = maj > 2 || (maj === 2 && min >= 9);
         if (usb.fwFast) usbSend('U');   // every sample, not 5 Hz; harmless if already on
       }
       if (performance.now() < usb.bannerUntil) passportLine(line);
@@ -6352,6 +6454,7 @@
         refreshSource();
       }
       if (!levelChar) onLevelUsb(o.lv);
+      if (!rulerChar) onRulerUsb(o.ru);
       if (isBleConnected || !o.quat || o.dist === undefined) return;   // Bluetooth has the 50 Hz stream
 
       // Rebuild the 20-byte Bluetooth packet so every view reads USB the same way
@@ -6652,7 +6755,7 @@
       const st = dv.getUint8(1), was = lvl.on, step0 = lvl.step;
       Object.assign(lvl, { on: !!(st & 1), edge: !!(st & 2), still: !!(st & 4), cal: !!(st & 8), step: st >> 4 & 7,
         a: dv.getInt16(2, true) / 100, b: dv.getInt16(4, true) / 100, face: dv.getUint8(6), msg: dv.getUint8(7), pct: dv.getUint8(8), rot: dv.getUint8(9) & 3 });
-      if (lvl.on && !was && location.hash !== '#level') location.hash = '#level';   // four taps on the box open this page
+      if (lvl.on && !was && location.hash !== '#level') location.hash = '#level';   // the taps on the box open this page
       if (lvl.step !== step0 && lvl.step === 4) toast('Нивелирът е калибриран', 'ok');
       if (lvl.step !== step0 && lvl.step === 5) toast('Калибрирането не стана', 'warn');
       levelUi();
@@ -6675,7 +6778,7 @@
         : can ? ['Изключен', 'pill'] : isBleConnected ? ['Нужен фърмуер v2.8', 'pill warn'] : ['Демо', 'pill'];
       $('lvTitle').textContent = edge ? 'Тръбна либела' : 'Кръгла либела';
       $('lvHint').textContent = live ? 'Мехурчето бяга към по-високата страна, като в истинска либела.'
-        : can ? 'Включи го оттук или почукай 4× по кутията.' : 'Без устройство: мишката е мехурчето, клик сменя кръгла и тръбна.';
+        : can ? 'Включи го оттук или почукай 2× по кутията от режим VBT.' : 'Без устройство: мишката е мехурчето, клик сменя кръгла и тръбна.';
       on.disabled = !can; on.classList.toggle('on', live); on.textContent = live ? 'Изключи' : 'Включи на устройството';
       $('lvLblA').textContent = edge ? 'По дължина' : 'Ляво-дясно';
       $('lvLblB').textContent = edge ? 'Отвес' : 'Близо-далеч';
@@ -6775,6 +6878,154 @@
       }
       if (level) { c.fillStyle = good; c.textAlign = 'center'; c.fillText('Нивелирано', w / 2, 16); }
     }
+
+    // =========================================================================
+    // TAPE (firmware v2.9): the laser as a tape measure, from the box's back or front edge. A tap
+    // on the box (or "Мери") takes 10 looks and holds their mean. With no device the pointer is
+    // the target: left-right the distance, up-down the tilt; a click holds.
+    // =========================================================================
+    const ru = { on: false, valid: false, held: false, measuring: false, front: false, shutter: false, noLaser: false, mm: 0, elev: 0, cal: 0, rot: 0 };
+    const ruDemo = { valid: true, held: false, measuring: false, front: false, shutter: false, noLaser: false, mm: 1234, elev: 0 };
+    const ruHist = [];
+    const ruCan = () => rulerChar ? 'ble' : usb.port && usb.fwRuler ? 'usb' : '';
+    const ruLive = () => ru.on && !!ruCan();
+    const ruM = (mm, n = 3) => (mm / 1000).toFixed(n).replace('.', ',');
+    const RU_LOG = d => Math.max(0, Math.min(1, Math.log(Math.max(d, 0.02) / 0.02) / Math.log(250)));   // 2 cm .. 5 m along the beam
+
+    function onRuler(dv) {   // RulerPacket, 10 bytes
+      if (dv.byteLength < 10) return;
+      const st = dv.getUint8(1), was = ru.on, held0 = ru.held, mm = dv.getUint16(2, true);
+      Object.assign(ru, { on: !!(st & 1), valid: !!(st & 2), held: !!(st & 4), measuring: !!(st & 8), front: !!(st & 16), shutter: !!(st & 32),
+        mm: mm === 0xFFFF ? 0 : mm, elev: dv.getInt16(4, true) / 10, rot: dv.getUint8(8) & 3 });
+      if (rulerChar) ru.cal = dv.getInt16(6, true);
+      if (ru.on && !was && location.hash !== '#ruler') location.hash = '#ruler';   // the taps on the box open this page
+      if (ru.held && !held0) ruKeep(ru.mm, ru.front);
+      rulerUi();
+    }
+    function onRulerUsb(s) {   // "ru=mm,state,elev" on the USB line while the tape is on
+      const dv = new DataView(new ArrayBuffer(10));
+      if (s) { const [mm, st, e] = s.split(',').map(Number); dv.setUint8(1, st); dv.setUint16(2, mm, true); dv.setInt16(4, e, true); }
+      if (s || ru.on) onRuler(dv);
+    }
+    function rulerCmd(n, ...arg) {   // 0 off, 1 on, 2 hold, 3 edge, 4 calibrate, 5 forget (the last two Bluetooth only)
+      if (rulerChar) return sendCtrl([0x0B, n, ...arg]).catch(() => {});
+      if (n === 3 && !!arg[0] === ru.front) return;   // USB: 'E' only flips the edge
+      usbSend('gGHE'[n]);
+    }
+    function ruKeep(mm, front) { ruHist.unshift({ mm, front }); ruHist.length = Math.min(ruHist.length, 8); }
+    $('btnRulerOn').addEventListener('click', () => rulerCmd(ru.on ? 0 : 1));
+    $('btnRulerHold').addEventListener('click', () => {
+      if (ruLive()) return rulerCmd(2);
+      ruDemo.held = !ruDemo.held;
+      if (ruDemo.held) ruKeep(ruDemo.mm, ruDemo.front);
+      rulerUi();
+    });
+    for (const [id, front] of [['btnRulerBack', false], ['btnRulerFront', true]]) $(id).addEventListener('click', () => {
+      if (ruLive()) return rulerCmd(3, front ? 1 : 0);
+      ruDemo.mm = Math.max(0, ruDemo.mm + (front === ruDemo.front ? 0 : front ? -49 : 49));   // the box: 46.3 + 3.0 mm
+      ruDemo.front = front;
+      rulerUi();
+    });
+    $('btnRulerClear').addEventListener('click', () => { ruHist.length = 0; rulerUi(); });
+    $('btnRulerCal').addEventListener('click', () => {
+      const mm = Math.round(Number($('ruCalMm').value));
+      if (!(mm >= 30 && mm <= 4000)) return toast('Въведи разстояние между 30 и 4000 mm', 'warn');
+      if (Math.abs(mm - ru.mm + ru.cal) > 150) return toast('Разликата е над 150 mm: провери ръба и разстоянието', 'warn');
+      rulerCmd(4, mm & 255, mm >> 8);
+      toast(`Калибрирано на ${ruM(mm)} m`, 'ok');
+    });
+    $('btnRulerForget').addEventListener('click', () => rulerCmd(5));
+
+    function rulerUi() {
+      const can = ruCan(), live = ruLive(), v = live ? ru : ruDemo, pill = $('pRuler'), on = $('btnRulerOn'), has = v.valid || v.held;
+      [pill.textContent, pill.className] = live ? (v.shutter ? ['Капачето', 'pill warn'] : has ? (v.held ? ['Задържано', 'pill ok'] : ['Мери', 'pill ok']) : ['Няма ехо', 'pill warn'])
+        : can ? ['Изключена', 'pill'] : isBleConnected ? ['Нужен фърмуер v2.9', 'pill warn'] : ['Демо', 'pill'];
+      $('ruHint').textContent = live ? 'Чукни веднъж по кутията: мери 10 пъти и задържа средното. Пак веднъж: обратно на живо.'
+        : can ? 'Включи я оттук или почукай 3× по кутията от режим VBT.' : 'Без устройство: мишката е целта, клик задържа мярката.';
+      on.disabled = !can; on.classList.toggle('on', live); on.textContent = live ? 'Изключи' : 'Включи на устройството';
+      $('ruVal').textContent = v.shutter ? '—' : has ? ruM(v.mm) : '—';
+      $('ruRead').classList.toggle('held', !!v.held);
+      $('ruState').textContent = v.noLaser ? 'Лазерът не отговаря.' : v.shutter ? 'Капачето на лазера е затворено. Отвори го.'
+        : v.measuring ? 'Мери…' : v.held ? 'Задържано.' : has ? (live ? 'На живо, средно от последните 4 мерки.' : 'Демо.') : 'Няма отражение: целта е твърде далеч, тъмна или под ъгъл.';
+      const e = v.elev * Math.PI / 180;
+      $('ruH').textContent = has && !v.shutter ? ruM(v.mm * Math.cos(e), 2) : '—';
+      $('ruV').textContent = has && !v.shutter ? ruM(v.mm * Math.sin(e), 2) : '—';
+      const hold = $('btnRulerHold');
+      hold.disabled = live && !(has || v.measuring); hold.textContent = v.held || v.measuring ? 'Обратно на живо' : 'Мери';
+      for (const [id, front] of [['btnRulerBack', false], ['btnRulerFront', true]]) { $(id).classList.toggle('on', v.front === front); $(id).setAttribute('aria-pressed', v.front === front); }
+      $('ruMeta').textContent = `${v.front ? 'От предния ръб, 3,0 mm пред лазера' : 'От задния ръб, 46,3 mm зад лазера'}. Наклон ${lvDeg(v.elev)} ${v.elev >= 0 ? 'нагоре' : 'надолу'}.`;
+      // the kept ones, and what the last two and three make
+      $('ruList').replaceChildren(...ruHist.map(h => Object.assign(document.createElement('li'), { textContent: `${ruM(h.mm)} m от ${h.front ? 'предния' : 'задния'} ръб` })));
+      const [a, b, c] = ruHist.map(h => h.mm / 1000);
+      $('ruCalc').textContent = !ruHist.length ? 'Още няма задържани мерки.' : ruHist.length === 1 ? 'Още една за площ.'
+        : `Площ ${(a * b).toFixed(2).replace('.', ',')} m²` + (ruHist.length >= 3 ? `, обем ${(a * b * c).toFixed(3).replace('.', ',')} m³.` : '. Още една за обем.');
+      $('btnRulerClear').disabled = !ruHist.length;
+      const cal = $('pRulerCal');
+      [cal.textContent, cal.className] = !rulerChar ? ['—', 'pill'] : ru.cal ? [`Поправка ${ru.cal > 0 ? '+' : ''}${ru.cal} mm`, 'pill ok'] : ['Без поправка', 'pill'];
+      $('btnRulerCal').disabled = !(rulerChar && live && ru.valid);
+      $('btnRulerForget').disabled = !(rulerChar && ru.cal);
+      ruMirror(live);
+      ruDraw(v);
+    }
+    function ruMirror(live) {   // what the panel shows: the packet's own quarter turn
+      const cv = $('ruMirror'), tall = live && (ru.rot & 1) === 1, f = newFrame();
+      if (tall !== cv.height > cv.width) { [cv.width, cv.height] = [cv.height, cv.width]; $('ruMirrorFrame').classList.toggle('portrait', tall); }
+      if (tall) [CW, CH] = [OH, OW];
+      drawRuler(f, live ? ru : ruDemo, tall);
+      paint(cv, f);
+      CW = OW; CH = OH;
+      $('ruMirrorSub').textContent = live ? 'Живо: същото, което свети на устройството.' : 'Така ще изглежда на 0,91″ дисплея.';
+    }
+    // The box from the side, the beam out of its front, a log scale along it; tilted with the device (drawn up to 30 deg)
+    const ruCv = $('rulerCanvas');
+    function ruGeom(w, h, elev) {
+      const e = Math.max(-30, Math.min(30, elev)) * Math.PI / 180, bw = 64, bh = 26, L = w - bw - 72;
+      return { e, bw, bh, L, x0: 28, y0: h / 2 + Math.sin(e) * (L + bw) / 2 };
+    }
+    function ruDraw(v) {
+      const dpr = devicePixelRatio || 1, w = ruCv.clientWidth, h = ruCv.clientHeight;
+      if (!w) return;
+      if (ruCv.width !== Math.round(w * dpr) || ruCv.height !== Math.round(h * dpr)) { ruCv.width = Math.round(w * dpr); ruCv.height = Math.round(h * dpr); }
+      const c = ruCv.getContext('2d'), cs = getComputedStyle(root), col = n => cs.getPropertyValue(n).trim();
+      const ink = col('--screen-ink'), dim = col('--screen-dim'), acc = col('--accent');
+      const { e, bw, bh, L, x0, y0 } = ruGeom(w, h, v.elev), has = (v.valid || v.held) && !v.shutter;
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+      c.font = `600 12px ${col('--font')}`; c.textAlign = 'center'; c.textBaseline = 'top';
+      const at = (x, y) => [x0 + x * Math.cos(e) + y * Math.sin(e), y0 - x * Math.sin(e) + y * Math.cos(e)];   // along the beam, x from the back edge
+      const seg = (a, b) => { c.beginPath(); c.moveTo(...at(...a)); c.lineTo(...at(...b)); c.stroke(); };
+      // the box, the laser window on its front, the edge it measures from
+      c.strokeStyle = dim; c.lineWidth = 1.5;
+      c.beginPath(); for (const [i, p] of [[0, -bh / 2], [bw, -bh / 2], [bw, bh / 2], [0, bh / 2]].entries()) c[i ? 'lineTo' : 'moveTo'](...at(...p)); c.closePath(); c.stroke();
+      c.strokeStyle = acc; c.lineWidth = 3; const ex = v.front ? bw : 0; seg([ex, -bh / 2 - 6], [ex, bh / 2 + 6]);
+      // the scale along the beam
+      const X = d => bw + L * RU_LOG(d);
+      c.strokeStyle = dim; c.fillStyle = dim; c.lineWidth = 1;
+      seg([bw, bh / 2 + 4], [bw + L, bh / 2 + 4]);
+      for (const [d, s] of [[0.05, '5 cm'], [0.1, '10 cm'], [0.2, '20'], [0.5, '50'], [1, '1 m'], [2, '2'], [4, '4 m']]) {
+        seg([X(d), bh / 2 + 4], [X(d), bh / 2 + 10]); const [tx, ty] = at(X(d), bh / 2 + 14); c.fillText(s, tx, ty);
+      }
+      if (!has) return;
+      // the beam to the target: the distance from the box's front face
+      const d = Math.max(0, v.mm / 1000 - (v.front ? 0 : 0.0493)), xt = X(d);
+      c.strokeStyle = acc; c.lineWidth = 2; seg([bw, 0], [xt, 0]);
+      c.lineWidth = 3; seg([xt, -18], [xt, 18]);
+      c.fillStyle = acc; c.beginPath(); c.arc(...at(xt, 0), 4, 0, 7); c.fill();
+      if (Math.abs(e) > 0.02) {   // tilted: the level and the plumb legs
+        const [px, py] = at(xt, 0), [sx, sy] = at(bw, 0);
+        c.strokeStyle = dim; c.lineWidth = 1; c.setLineDash([3, 5]);
+        c.beginPath(); c.moveTo(sx, sy); c.lineTo(px, sy); c.lineTo(px, py); c.stroke(); c.setLineDash([]);
+      }
+    }
+    ruCv.addEventListener('pointermove', ev => {
+      if (ruLive() || ruDemo.held) return;
+      const r = ruCv.getBoundingClientRect(), g = ruGeom(r.width, r.height, 0);
+      const u = Math.max(0, Math.min(1, (ev.clientX - r.left - g.x0 - g.bw) / g.L)), d = 0.02 * Math.pow(250, u);
+      ruDemo.mm = Math.round(d * 1000 + (ruDemo.front ? 0 : 49.3));
+      ruDemo.elev = Math.round(Math.max(-30, Math.min(30, (r.height / 2 - (ev.clientY - r.top)) / r.height * 80)) * 10) / 10;
+      rulerUi();
+    });
+    ruCv.addEventListener('pointerdown', () => { if (!ruLive()) $('btnRulerHold').click(); });
+    addEventListener('resize', () => { if (!ruCv.closest('.page').hidden) ruDraw(ruLive() ? ru : ruDemo); });
 
     refreshSource();
     showPage(location.hash.slice(1), false);
