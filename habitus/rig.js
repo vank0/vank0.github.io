@@ -105,11 +105,11 @@ function makeCone(r, c, h0, h90, radii, tw) {
   return { r: r.clone().normalize(), c, a0, a1, rad, pts, tw: tw.map((x) => x * RAD) };
 }
 
-/** Hinge about k; the anatomical angle is measured from the parent bone's direction, flexion positive. */
-function makeHinge(r, k, parentDir, lo, hi) {
+/** Hinge about k; the anatomical angle is measured from the parent bone's direction, flexion positive. tw: a turn about itself too (degrees). */
+function makeHinge(r, k, parentDir, lo, hi, tw) {
   r = r.clone().normalize();
   const a0 = angle(parentDir, r, k);
-  return { hinge: true, r, k, a0, lo: Math.min(lo * RAD, a0) - a0, hi: Math.max(hi * RAD, a0) - a0 }; // MakeHuman's rest pose stays allowed
+  return { hinge: true, r, k, a0, lo: Math.min(lo * RAD, a0) - a0, hi: Math.max(hi * RAD, a0) - a0, tw: tw && tw.map((x) => x * RAD) }; // MakeHuman's rest pose stays allowed
 }
 
 function setLimits(rig, at) {
@@ -130,11 +130,14 @@ function setLimits(rig, at) {
     cone(b('clavicle'), dir(b('clavicle')), Y, Z, [30, 25, 20, 12, 8, 12, 20, 25], [-15, 15]);
     // Shoulder from the arm hanging down: forward, forward-out, out, back-out, back, back-in, in, forward-in.
     cone(b('upperarm'), DOWN, Z, OUT, [172, 172, 172, 100, 60, 40, 15, 100], tw(-90, 70));
-    hinge(b('forearm'), new V3().crossVectors(dir(b('upperarm')), dir(b('forearm'))).normalize(), dir(b('upperarm')), -5, 150);
+    // Pronation and supination (80° each, AAOS 1965) turn the radius about the forearm: half of it is
+    // the forearm's own turn, half the hand's, so the skin twists at the elbow and the wrist alike
+    // (linear blend skinning pinches a joint turned far about itself at one place).
+    hinge(b('forearm'), new V3().crossVectors(dir(b('upperarm')), dir(b('forearm'))).normalize(), dir(b('upperarm')), -5, 150, tw(-40, 40));
     const radial = at(b('index0')).sub(at(b('pinky0'))).normalize();
     const palm = new V3().crossVectors(dir(b('hand')), radial).multiplyScalar(m).normalize();
     // Wrist from in line with the forearm: palmar flexion, toward the thumb, back, toward the little finger.
-    cone(b('hand'), dir(b('forearm')), palm, radial, [75, 45, 20, 40, 65, 45, 30, 55], [-30, 30]);
+    cone(b('hand'), dir(b('forearm')), palm, radial, [75, 45, 20, 40, 65, 45, 30, 55], tw(-40, 40)); // its turn: the other half of pronation
     const wrist = at(b('wrist'));
     for (const f of FINGERS) {
       const [b1, b2, b3] = [1, 2, 3].map((p) => b(`${f}${p}`));
@@ -194,24 +197,34 @@ function coneClamp(L, d) {
   return _n;
 }
 
+/** The turn of q about the unit axis r (radians, −π…π): q's twist in a swing-twist split. */
+function twistOf(q, r) {
+  const t = 2 * Math.atan2(q.x * r.x + q.y * r.y + q.z * r.z, q.w);
+  return Math.atan2(Math.sin(t), Math.cos(t));
+}
+/** A hinge's bend in q (radians from rest, unclamped): its bone's direction about the axis. */
+function hingeOf(L, q) {
+  const d = _b.copy(L.r).applyQuaternion(q);
+  d.addScaledVector(L.k, -d.dot(L.k));
+  return d.lengthSq() < 1e-12 ? 0 : angle(L.r, d, L.k);
+}
 /** Pulls bone i's local rotation into its joint's range. Returns whether it moved. */
 export function limit(rig, i) {
   const L = rig.lim[i];
   if (!L) return false;
   const q = rig.bones[i].quaternion;
-  _a.copy(L.r).applyQuaternion(q);
   if (L.hinge) {
-    _a.addScaledVector(L.k, -_a.dot(L.k));
-    const th = _a.lengthSq() < 1e-12 ? 0 : clamp(angle(L.r, _a, L.k), L.lo, L.hi);
-    _q.setFromAxisAngle(L.k, th);
+    const th = hingeOf(L, q);
+    _q.setFromAxisAngle(L.k, clamp(th, L.lo, L.hi));
+    if (L.tw) _q.multiply(_p.setFromAxisAngle(L.r, clamp(twistOf(_s.setFromAxisAngle(L.k, th).invert().multiply(q), L.r), L.tw[0], L.tw[1])));
     const moved = 1 - Math.abs(_q.dot(q)) > 1e-9;
     q.copy(_q);
     return moved;
   }
+  _a.copy(L.r).applyQuaternion(q);
   _s.setFromUnitVectors(L.r, _a);
   _p.copy(_s).invert().multiply(q); // what's left is a twist about the bone
-  let t = 2 * Math.atan2(_p.x * L.r.x + _p.y * L.r.y + _p.z * L.r.z, _p.w);
-  t = Math.atan2(Math.sin(t), Math.cos(t));
+  const t = twistOf(_p, L.r);
   const t2 = clamp(t, L.tw[0], L.tw[1]);
   const d = coneClamp(L, _a);
   if (t2 === t && d === _a) return false;
@@ -268,23 +281,26 @@ function triad(a1, a2, b1, b2, out) {
 /**
  * Upper bone U and its hinged child L toward world directions u and f: U turns
  * about itself so the hinge bends in their plane. A near-straight limb keeps its
- * twist instead: a sliver of sideways bend is not worth turning a leg for.
+ * twist instead, easing between the two from 8° to 25° of bend: a sliver of
+ * bend is not worth turning a leg for, and a jump between them shows.
  */
 function aimChain(rig, U, L, u, f) {
   const bu = rig.bones[U];
-  const S = bu.getWorldPosition(new V3());
+  aim(rig, U, bu.getWorldPosition(new V3()).add(u));
   const n = new V3().crossVectors(u, f);
-  if (n.length() > Math.sin(12 * RAD)) {
+  const sure = clamp((n.length() - Math.sin(8 * RAD)) / (Math.sin(25 * RAD) - Math.sin(8 * RAD)), 0, 1); // a slight bend shows its plane too unsteadily to turn by fully
+  if (sure > 0) {
     const rU = rig.tail[U].clone().normalize();
     const k = rig.lim[L].k.clone().addScaledVector(rU, -rig.lim[L].k.dot(rU)).normalize();
     const G = triad(rU, k, u.clone().normalize(), n.normalize(), new Q());
     bu.parent.getWorldQuaternion(_p);
-    bu.quaternion.copy(_p.invert().multiply(G));
+    bu.quaternion.slerp(_p.invert().multiply(G), sure);
     limit(rig, U);
     bu.updateMatrixWorld(true);
-  } else aim(rig, U, S.clone().add(u));
+  }
   aim(rig, L, rig.bones[L].getWorldPosition(new V3()).add(f)); // the hinge keeps only what it can bend
 }
+
 
 /** Two-bone IK: the hinge (elbow, knee) bends just enough for the reach, then the upper bone turns the end onto the target. */
 function reach(rig, U, L, T) {
@@ -301,7 +317,8 @@ function reach(rig, U, L, T) {
     for (let it = 0; it < 30; it++) { const mid = (a + b) / 2; if (W(mid).length() > dist) a = mid; else b = mid; }
     th = (a + b) / 2;
   }
-  bl.quaternion.setFromAxisAngle(H.k, th);
+  const tw = H.tw ? twistOf(_q.setFromAxisAngle(H.k, hingeOf(H, bl.quaternion)).invert().multiply(bl.quaternion), H.r) : 0;
+  bl.quaternion.setFromAxisAngle(H.k, th).multiply(_q.setFromAxisAngle(H.r, tw)); // the forearm keeps its turn
   const end = W(th).clone();
   for (let it = 0; it < 3; it++) aimVec(rig, U, end, T); // the shoulder or hip limit may hold it short
 }
@@ -516,7 +533,8 @@ function guard(rig, A) {
   blend(rig, A, B, -1, 0);
   const P0 = contacts(rig).pair;
   const deeper = () => contacts(rig).pair.some((e, k) => e > P0[k] + 1e-4);
-  for (let g = 0; g < 4; g++) {
+  // The arms first: turned out of the way (pushArms), they let the back or a leg move past them.
+  for (const g of [2, 3, 0, 1]) {
     if (same(A, B, g)) continue;
     blend(rig, A, B, g, 1);
     if (!deeper()) continue;
@@ -542,16 +560,20 @@ function toRest(rig) {
  * A pose set all at once (preset, saved, copied, or the body changed under
  * it): arms out of the body, the rest as far from standing as this body lets
  * it, and no further than it can stay balanced in (a heavy body squats less deep).
+ * Given the pose it moved on from (a camera frame), as far from that one instead.
  */
-function allow(rig) {
+function allow(rig, from) {
   pushArms(rig);
   const B = snap(rig);
-  const yaw = yawOf(rig.bones[0].quaternion);
-  toRest(rig);
-  rig.bones[0].quaternion.copy(yaw); // which way the body faces is not part of the pose to give up
-  rig.mesh.updateMatrixWorld(true);
-  pushArms(rig);
-  const A = snap(rig);
+  let A = from; // a moving body gives up only this frame's move, never jumping back toward standing
+  if (!A) {
+    const yaw = yawOf(rig.bones[0].quaternion);
+    toRest(rig);
+    rig.bones[0].quaternion.copy(yaw); // which way the body faces is not part of the pose to give up
+    rig.mesh.updateMatrixWorld(true);
+    pushArms(rig);
+    A = snap(rig);
+  }
   blend(rig, A, B, -1, 1);
   guard(rig, A);
   const C = snap(rig);
@@ -634,6 +656,10 @@ export function dragTo(rig, j, T, ctx) {
   const A = snap(rig);
   const P0 = contacts(rig).pair;
   ACT[JOINTS[j][0]](rig, T, ctx);
+  return keepUp(rig, A, P0);
+}
+/** After a change from pose A (contacts P0): arms out of the body, nothing pushed deeper, ranges, shoulder rhythm, balance; undone if the body cannot hold it. */
+function keepUp(rig, A, P0) {
   pushArms(rig);
   guard(rig, A);
   limitAll(rig);
@@ -641,6 +667,115 @@ export function dragTo(rig, j, T, ctx) {
   balance(rig);
   if (standing(rig) && contacts(rig).pair.every((e, k) => e <= P0[k] + 2e-3)) return true;
   blend(rig, A, A, -1, 0);
+  return false;
+}
+
+// ---- a joint turned by hand: its movements as angles ----
+// A ball joint's swing reads as degrees toward its cone's first heading (flex:
+// forward, toward the palm, toes up) and its second (side: out, toward the
+// thumb; the body's left for the back and head), its turn about itself as
+// twist (+ inward for a limb, to the left for the back and head); a hinge's as
+// bend. The neck and back spread a movement over their two bones by their
+// ranges; the forearm's turn (pronation +) is the forearm's and the hand's,
+// half each (setLimits). The shoulder reads against the chest, as a goniometer
+// does: the shoulder girdle rides along by the rhythm. A right limb reads like
+// a left one.
+export const JOINT_MOVES = {
+  head: { bones: ['neck', 'head'], moves: ['flex', 'side', 'twist'] },
+  back: { bones: ['spine', 'chest'], moves: ['flex', 'side', 'twist'] },
+};
+for (const s of SIDES) {
+  Object.assign(JOINT_MOVES, {
+    [`shoulder.${s}`]: { bones: [`upperarm.${s}`], ref: 'chest', moves: ['flex', 'side', 'twist'] },
+    [`elbow.${s}`]: { bones: [`forearm.${s}`], moves: ['bend'] },
+    [`wrist.${s}`]: { bones: [`hand.${s}`], moves: ['flex', 'side', 'turn'] },
+    [`hip.${s}`]: { bones: [`thigh.${s}`], moves: ['flex', 'side', 'twist'] },
+    [`knee.${s}`]: { bones: [`shin.${s}`], moves: ['bend'] },
+    [`ankle.${s}`]: { bones: [`foot.${s}`], moves: ['flex', 'side', 'twist'] },
+  });
+}
+/** Bone i's turn against the frame it is read in: its parent's, or ref's (the chest for an upper arm). */
+function relQ(rig, i, ref) {
+  if (!ref) return rig.bones[i].quaternion.clone();
+  return rig.bones[BI[ref]].getWorldQuaternion(new Q()).invert().multiply(rig.bones[i].getWorldQuaternion(new Q()));
+}
+/** Bone i's movements, degrees: flex, side and twist for a ball joint, bend and twist for a hinge. */
+function anglesOf(rig, i, ref) {
+  const L = rig.lim[i];
+  const q = relQ(rig, i, ref);
+  if (L.hinge) {
+    const th = hingeOf(L, q);
+    return { bend: (th + L.a0) / RAD, twist: L.tw ? twistOf(new Q().setFromAxisAngle(L.k, th).invert().multiply(q), L.r) / RAD : 0 };
+  }
+  const d = L.r.clone().applyQuaternion(q);
+  const rho = Math.acos(clamp(d.dot(L.c), -1, 1));
+  const x = d.dot(L.a0);
+  const y = d.dot(L.a1);
+  const k = Math.hypot(x, y) || 1;
+  return { flex: (rho * x) / k / RAD, side: (rho * y) / k / RAD, twist: twistOf(new Q().setFromUnitVectors(L.r, d).invert().multiply(q), L.r) / RAD };
+}
+function setAngles(rig, i, ref, a) {
+  const L = rig.lim[i];
+  const q = new Q();
+  if (L.hinge) q.setFromAxisAngle(L.k, a.bend * RAD - L.a0);
+  else {
+    const rho = Math.hypot(a.flex, a.side) * RAD;
+    const d = L.c.clone();
+    if (rho > 1e-9) d.multiplyScalar(Math.cos(rho)).addScaledVector(L.a0, (Math.sin(rho) * a.flex * RAD) / rho).addScaledVector(L.a1, (Math.sin(rho) * a.side * RAD) / rho);
+    q.setFromUnitVectors(L.r, d);
+  }
+  q.multiply(new Q().setFromAxisAngle(L.r, (a.twist || 0) * RAD));
+  if (ref) setWorldQuat(rig, i, rig.bones[BI[ref]].getWorldQuaternion(new Q()).multiply(q));
+  else setWorldQuat(rig, i, rig.bones[i].parent.getWorldQuaternion(new Q()).multiply(q));
+}
+/** Bone i's range of movement m, degrees: a pure swing toward either heading, a twist, a bend. */
+function rangeOf(L, m) {
+  if (m === 'bend') return [(L.lo + L.a0) / RAD, (L.hi + L.a0) / RAD];
+  if (m === 'twist') return L.tw ? [L.tw[0] / RAD, L.tw[1] / RAD] : [0, 0];
+  const [back, toward] = m === 'flex' ? [Math.PI, 0] : [1.5 * Math.PI, 0.5 * Math.PI];
+  return [-L.rad(back) / RAD, L.rad(toward) / RAD];
+}
+/** The bones movement m of joint key turns, what it is on each, and the sign a right limb reads with. */
+function moveOf(key, m) {
+  const J = JOINT_MOVES[key];
+  const bones = m === 'turn' ? [J.bones[0].replace('hand', 'forearm'), J.bones[0]] : J.bones;
+  const sign = (m === 'twist' || m === 'turn') && key.endsWith('.R') ? -1 : 1;
+  return { bones: bones.map((n) => BI[n]), part: m === 'turn' ? 'twist' : m, sign, ref: J.ref };
+}
+/** Movement m ('flex', 'side', 'twist', 'turn', 'bend') of joint key now, degrees. */
+export function jointAngle(rig, key, m) {
+  const { bones, part, sign, ref } = moveOf(key, m);
+  rig.mesh.updateMatrixWorld(true);
+  return sign * bones.reduce((sum, i) => sum + anglesOf(rig, i, ref)[part], 0);
+}
+/** The range of movement m of joint key, degrees: the sum over its bones of each one's. */
+export function jointRange(rig, key, m) {
+  const { bones, part, sign } = moveOf(key, m);
+  const [lo, hi] = bones.reduce(([a, b], i) => { const [c, d] = rangeOf(rig.lim[i], part); return [a + c, b + d]; }, [0, 0]);
+  return sign > 0 ? [lo, hi] : [-hi, -lo];
+}
+/**
+ * Movement m of joint key to deg, spread over its bones by their ranges, the
+ * other movements kept. A turn the body cannot hold (it would fall, or press one
+ * part further into another: a heavy body's thighs, a foot into the floor) goes
+ * half or a quarter of the way instead; false if none of it holds.
+ */
+export function turnJoint(rig, key, m, deg) {
+  const { bones, part, sign, ref } = moveOf(key, m);
+  const from = jointAngle(rig, key, m);
+  const A = snap(rig);
+  const P0 = contacts(rig).pair;
+  for (const f of [1, 0.5, 0.25]) {
+    const v = (from + (deg - from) * f) * sign;
+    const span = bones.map((i) => rangeOf(rig.lim[i], part)[v < 0 ? 0 : 1]);
+    const total = span.reduce((a, b) => a + b, 0) || 1;
+    for (const [k, i] of bones.entries()) {
+      const a = anglesOf(rig, i, ref);
+      a[part] = (v * span[k]) / total;
+      setAngles(rig, i, ref, a);
+    }
+    if (keepUp(rig, A, P0)) return true;
+  }
   return false;
 }
 
@@ -671,8 +806,9 @@ const POSES = {
 /** Hinged bones and the bone they hang from: set as a pair so the hinge bends in the right plane. */
 const HINGED = { forearm: 'upperarm', shin: 'thigh' };
 /**
- * Sets the bones in want, world space: a direction to point along, or 'level'
- * (a foot flat on the floor). A limb's upper bone and its hinge go as a pair.
+ * Sets the bones in want, world space: a direction to point along, 'level'
+ * (a foot flat on the floor) or a number (flat, toes turned out that many
+ * degrees). A limb's upper bone and its hinge go as a pair.
  */
 function aimAll(rig, want, mq) {
   for (const [n] of BONES) {
@@ -680,6 +816,7 @@ function aimAll(rig, want, mq) {
     if (!w) continue;
     const i = BI[n];
     if (w === 'level') { setWorldQuat(rig, i, mq); continue; }
+    if (typeof w === 'number') { setWorldQuat(rig, i, mq.clone().multiply(_q.setFromAxisAngle(Y, w * RAD))); continue; }
     const [base, s] = n.split('.');
     if (HINGED[base] && want[`${HINGED[base]}.${s}`]) continue; // set with its upper bone
     const child = Object.keys(HINGED).find((c) => HINGED[c] === base);
@@ -693,20 +830,121 @@ function orient(rig, i, f) {
   const [a, b] = Object.keys(f);
   setWorldQuat(rig, i, triad(AXES[a], AXES[b], f[a], f[b].clone().addScaledVector(f[a], -f[b].dot(f[a])).normalize(), new Q()));
 }
+/** Preset directions (body space, a bare name for both sides) as world directions by bone. */
+function directions(bones, mq) {
+  const want = {};
+  for (const [bone, d] of bones) {
+    for (const s of bone in BI ? [''] : SIDES) {
+      const n = s ? `${bone}.${s}` : bone;
+      want[n] = d === 'level' ? d : typeof d === 'number' ? (s === 'R' ? -d : d) : new V3(s === 'R' ? -d[0] : d[0], d[1], d[2]).normalize().applyQuaternion(mq);
+    }
+  }
+  return want;
+}
 export function applyPose(rig, name) {
   toRest(rig);
   const mq = rig.mesh.getWorldQuaternion(new Q());
-  const want = {};
-  for (const [bone, d] of POSES[name].bones) {
-    for (const s of bone in BI ? [''] : SIDES) {
-      const n = s ? `${bone}.${s}` : bone;
-      want[n] = d === 'level' ? d : new V3(s === 'R' ? -d[0] : d[0], d[1], d[2]).normalize().applyQuaternion(mq);
-    }
-  }
-  aimAll(rig, want, mq);
+  aimAll(rig, directions(POSES[name].bones, mq), mq);
   for (const s of SIDES) shapeHand(rig, s, POSES[name].hands);
   plant(rig);
   allow(rig);
+}
+
+/**
+ * One moment of an exercise. p: bones (preset directions by name), hands, tilt
+ * (the pelvis pitched forward, degrees: a hip hinge; 90 lies face down, -90 face
+ * up), grip ([up, forward] from the shoulders in the trunk's frame, m) and width
+ * (half the grip, m) for both hands on a bar, feet (by side, where each ankle
+ * stands, m from the pelvis at rest) with drop (how far the pelvis comes down,
+ * m) for a stance the knees bend in, floor ([half width, forward of the
+ * toes], m) for hands flat on the floor, load (bar or dumbbells, a share of body
+ * mass). ground 'feet' stands, body and load together over the middle of the
+ * feet, or the bar there (over 'bar': a lifter keeps a heavy bar over the
+ * middle of the foot), or anywhere over them (over 'feet': a split stance);
+ * 'hands' is face down on hands and toes, pivoting on the toes; anything
+ * else lies or hangs as it is posed (the caller sets it down: settle).
+ * roll lays the pelvis on its side (degrees, 90 on the right side), twist
+ * turns the chest over the pelvis (degrees, toward the body's left; the lower
+ * back takes a quarter, up to its 10°), move shifts the pelvis ([x, z], m).
+ */
+export function perform(rig, p) {
+  toRest(rig);
+  const hips = rig.bones[0];
+  hips.quaternion.setFromAxisAngle(Z, (p.roll || 0) * RAD).multiply(_q.setFromAxisAngle(X, (p.tilt || 0) * RAD));
+  if (p.twist) {
+    const low = clamp(p.twist / 4, -10, 10);
+    for (const [i, a] of [[BI.spine, low], [BI.chest, p.twist - low]]) rig.bones[i].quaternion.setFromAxisAngle(rig.tail[i].clone().normalize(), a * RAD);
+  }
+  rig.mesh.updateMatrixWorld(true);
+  const mq = rig.mesh.getWorldQuaternion(new Q());
+  aimAll(rig, directions(Object.entries(p.bones), mq), mq);
+  for (const s of SIDES) shapeHand(rig, s, p.hands);
+  if (p.feet) stance(rig, p);
+  if (p.floor) onFloor(rig, p.floor);
+  if (p.grip) hold(rig, p);
+  pushArms(rig);
+  limitAll(rig);
+  for (const s of SIDES) rhythm(rig, s);
+  if (p.grip) hold(rig, p); // the shoulders rose with the arms: reach again
+  if (p.ground === 'feet') {
+    plant(rig);
+    rig.load = p.load || 0;
+    shift(rig, hips, p.over === 'feet' ? 'any' : p.over || 'mass');
+    rig.load = 0;
+  }
+  if (p.move) {
+    hips.position.x += p.move[0] * rig.scale;
+    hips.position.z += p.move[1] * rig.scale;
+    hips.updateMatrixWorld(true);
+  }
+}
+const gripWorld = (rig, s, out) => jointWorld(rig, JI[`middle0.${s}`], out).lerp(jointWorld(rig, JI[`middle1.${s}`], _w), 0.5);
+/** Where a hand holds a bar or dumbbell, body space: inside the fist, between the knuckle and the next joint. */
+export const grip = (rig, s, out) => rig.mesh.worldToLocal(gripWorld(rig, s, out));
+/** Both hands onto a bar: its centre p.grip from the shoulders in the trunk's frame, the hands p.width either side. */
+function hold(rig, p) {
+  rig.mesh.updateMatrixWorld(true);
+  const k = rig.scale;
+  const cq = rig.bones[BI.chest].getWorldQuaternion(new Q());
+  const c = jointWorld(rig, JI['shoulder.L'], new V3()).add(jointWorld(rig, JI['shoulder.R'], new V3())).multiplyScalar(0.5);
+  c.add(new V3(0, p.grip[0] * k, p.grip[1] * k).applyQuaternion(cq));
+  for (const s of SIDES) {
+    const T = c.clone().add(new V3((s === 'L' ? 1 : -1) * p.width * k, 0, 0).applyQuaternion(cq));
+    for (let it = 0; it < 3; it++) { // the wrist goes where the fist misses the bar by, the knuckles turn toward it
+      const miss = T.clone().sub(gripWorld(rig, s, new V3()));
+      reach(rig, BI[`upperarm.${s}`], BI[`forearm.${s}`], jointWorld(rig, JI[`wrist.${s}`], new V3()).add(miss));
+      aim(rig, BI[`hand.${s}`], T);
+    }
+  }
+}
+/** The ankles onto p.feet with the pelvis p.drop lower: the knees bend in the planes the bone directions gave them, the feet keep their turn. */
+function stance(rig, p) {
+  const k = rig.scale;
+  const hips = rig.bones[0];
+  hips.position.y -= p.drop * k;
+  rig.mesh.updateMatrixWorld(true);
+  for (const s of SIDES) {
+    const foot = rig.bones[BI[`foot.${s}`]].getWorldQuaternion(new Q());
+    const [x, y, z] = p.feet[s];
+    const T = new V3(rig.rest[0].x + x * k, y * k, rig.rest[0].z + z * k);
+    reach(rig, BI[`thigh.${s}`], BI[`shin.${s}`], rig.mesh.localToWorld(T));
+    setWorldQuat(rig, BI[`foot.${s}`], foot);
+  }
+}
+/** Face down on hands and toes: the toes stay put, so the body pivots on them; the wrists go to f = [half width, forward of the toes, height of what they rest on] just off it. */
+function onFloor(rig, f) {
+  const k = rig.scale;
+  const hips = rig.bones[0];
+  const toes = () => SIDES.map((s) => rig.mesh.worldToLocal(jointWorld(rig, JI[`toes.${s}`], new V3())));
+  rig.mesh.updateMatrixWorld(true);
+  const [a, b] = toes();
+  hips.position.z -= 0.9 * k + (a.z + b.z) / 2;
+  rig.mesh.updateMatrixWorld(true);
+  const floor = Math.min(...toes().map((t) => t.y));
+  for (const s of SIDES) {
+    const T = new V3((s === 'L' ? 1 : -1) * f[0] * k, floor + (0.035 + (f[2] || 0)) * k, (f[1] - 0.9) * k);
+    reach(rig, BI[`upperarm.${s}`], BI[`forearm.${s}`], rig.mesh.localToWorld(T));
+  }
 }
 /**
  * Poses the body from what a camera sees, all in body space: turn (body yaw),
@@ -716,9 +954,16 @@ export function applyPose(rig, name) {
  * per finger [knuckle flexion, middle-joint curl] in degrees, thumb 0–1 open
  * to folded). Trunk, neck and feet are matched against the same lines on this
  * body at rest, so standing straight stays straight. Bones left out stay at rest.
+ * t.at (ms) marks a frame of a stream: each joint then moves on from the last
+ * frame no faster than a person can turn it (pace).
  */
 export function track(rig, t) {
+  const dt = (t.at - rig.at) / 1000;
+  const from = dt > 0 && dt < 0.5 ? snap(rig) : null; // frames of one stream: move on from the last
+  rig.at = t.at;
+  if (!from) { rig.since = []; rig.spin = []; }
   toRest(rig);
+  if (from) rig.bones[0].position.fromArray(from, NB * 4); // balance shifts the pelvis on from where it stood
   rig.bones[0].quaternion.setFromAxisAngle(Y, t.turn || 0);
   rig.mesh.updateMatrixWorld(true);
   const mq = rig.mesh.getWorldQuaternion(new Q());
@@ -758,7 +1003,48 @@ export function track(rig, t) {
     })));
   }
   plant(rig);
-  allow(rig);
+  if (from) pace(rig, from, dt, t.at);
+  allow(rig, from);
+}
+
+// Top speed of each joint at full effort, degrees per second, from sport
+// biomechanics: pelvis over 400 and upper trunk over 700 in a golf swing, the
+// head turned as hard as one can 780, the elbow 2450 and the wrist about 850 in
+// an elite pitch, fingers flexed as fast as they go 1400, the knee up to 1700
+// in a full kick. Kept near the top for everyone: a frame that turns a joint
+// faster than this is the camera erring, not the person moving.
+const TOP = { hips: 600, spine: 700, chest: 700, neck: 800, head: 800, upperarm: 1200, forearm: 1500, hand: 1000, thigh: 800, shin: 1500, foot: 1000 };
+const SPEED = BONES.map(([n]) => (TOP[n.split('.')[0]] ?? 1500) * RAD); // fingers 1500
+// Nor does a joint get up to that speed at once: the quickest reaches take about
+// a third of a second, speeding up and slowing down smoothly (minimum jerk,
+// Flash and Hogan 1985), so from still it needs about a tenth of a second.
+const RISE = 0.1;
+const BRIEF = 150; // ms a jump far past what a joint can do is held back: gone again by then, it never shows
+/**
+ * Each joint from the pose shown last toward this frame's, no faster than a
+ * person can turn it and gathering speed no faster than one can. A step up to
+ * twice that is slowed down; a bigger one waits BRIEF, and if it is still there
+ * the joint goes to it. The shoulder girdle counts with the arm, as the shoulder
+ * rhythm moves it after the arm (finish).
+ */
+function pace(rig, from, dt, now) {
+  rig.bones.forEach((b, i) => {
+    const [name] = BONES[i];
+    if (name.startsWith('clavicle')) return;
+    const c = name.startsWith('upperarm') ? BI[`clavicle.${name.slice(-1)}`] : -1;
+    const was = new Q().fromArray(from, i * 4);
+    const want = b.quaternion.clone();
+    if (c >= 0) { was.premultiply(_q.fromArray(from, c * 4)); want.premultiply(rig.bones[c].quaternion); }
+    const d = was.angleTo(want);
+    const step = Math.min(SPEED[i], (rig.spin[i] ?? 0) + (SPEED[i] * dt) / RISE) * dt;
+    if (d <= step) { rig.since[i] = undefined; rig.spin[i] = d / dt; return; }
+    if (d > 2 * step) rig.since[i] ??= now;
+    const f = rig.since[i] !== undefined && now - rig.since[i] < BRIEF ? 0 : step / d;
+    rig.spin[i] = (f * d) / dt;
+    was.slerp(want, f);
+    b.quaternion.copy(c >= 0 ? was.premultiply(_q.copy(rig.bones[c].quaternion).invert()) : was);
+  });
+  rig.mesh.updateMatrixWorld(true);
 }
 
 /** Presets: a foot hovering a little above the floor (bone directions rarely land both exactly) steps down onto it. */
@@ -794,7 +1080,9 @@ export function centerOfMass(rig) {
   const c = new V3();
   const p = new V3();
   for (const [w, a, b, t] of SEGS) c.addScaledVector(jointBody(rig, a, p).lerp(jointBody(rig, b, _w), t), w);
-  return c;
+  if (!rig.load) return c;
+  const g = grip(rig, 'L', p).add(grip(rig, 'R', new V3())).multiplyScalar(0.5); // what the hands hold
+  return c.addScaledVector(g, rig.load).divideScalar(1 + rig.load);
 }
 /** Sole points touching the floor (body space x,z) as a convex polygon, and the feet they belong to. */
 export function soles(rig) {
@@ -859,7 +1147,9 @@ export function balance(rig) {
   shift(rig, hips);
   if (was && !standing(rig)) blend(rig, S, S, -1, 0); // never trade a stance that holds for one that does not
 }
-function shift(rig, hips) {
+/** The pelvis (the legs following, feet pinned) until the centre of mass, or the bar, is over the middle of the feet; 'any' (or none) only over them, then leaning up to 8°; with none at all, first undoing a lean of the pelvis if the stance holds without it. */
+function shift(rig, hips, centre) {
+  const any = !centre || centre === 'any';
   const pin = () => soles(rig).grounded.map((s) => ({ s, ankle: jointWorld(rig, JI[`ankle.${s}`], new V3()), foot: rig.bones[BI[`foot.${s}`]].getWorldQuaternion(new Q()) }));
   const lean = (pins, R) => {
     const O = pins.reduce((o, p) => o.add(rig.mesh.worldToLocal(p.ankle.clone())), new V3()).divideScalar(pins.length);
@@ -869,7 +1159,7 @@ function shift(rig, hips) {
     for (const p of pins) setWorldQuat(rig, BI[`foot.${p.s}`], p.foot);
   };
   const tilt = hips.quaternion.clone().multiply(yawOf(hips.quaternion).invert());
-  if (1 - Math.abs(tilt.w) > 1e-9) { // a lean lasts only while the pose needs it
+  if (!centre && 1 - Math.abs(tilt.w) > 1e-9) { // a lean lasts only while the pose needs it
     const L = snap(rig);
     lean(pin(), tilt.invert());
     if (!standing(rig)) blend(rig, L, L, -1, 0);
@@ -877,11 +1167,13 @@ function shift(rig, hips) {
   const pins = pin();
   const { poly } = soles(rig);
   const m = 0.015 * rig.scale;
+  const mid = [0, 1].map((k) => (Math.min(...poly.map((p) => p[k])) + Math.max(...poly.map((p) => p[k]))) / 2); // halfway from heel to toe
+  const bar = () => grip(rig, 'L', new V3()).add(grip(rig, 'R', new V3())).multiplyScalar(0.5);
   let c;
   let to;
   for (let it = 0; it < 6; it++) {
-    c = centerOfMass(rig);
-    to = intoSupport(poly, c.x, c.z, m);
+    c = centre === 'bar' ? bar() : centerOfMass(rig);
+    to = any ? intoSupport(poly, c.x, c.z, m) : Math.hypot(mid[0] - c.x, mid[1] - c.z) > 0.002 ? mid : null;
     if (!to) return;
     hips.position.x += (to[0] - c.x) / 0.85; // the standing legs only partly follow the pelvis
     hips.position.z += (to[1] - c.z) / 0.85;
@@ -891,6 +1183,7 @@ function shift(rig, hips) {
       setWorldQuat(rig, BI[`foot.${p.s}`], p.foot);
     }
   }
+  if (!any) return;
   c = centerOfMass(rig);
   to = intoSupport(poly, c.x, c.z, m);
   if (!to) return;
@@ -906,13 +1199,16 @@ export function standing(rig) {
 
 /**
  * CPU skinning of the rest positions into rig.posed (body space), then the body
- * drops or rises so its lowest point is on the floor. Returns posed height and
- * the furthest reach from the vertical axis (for spacing and framing).
+ * drops or rises so its lowest point is on the floor, or its hands on a bar at
+ * height hang (or k of the way from the one to the other). fix.lo puts the floor
+ * at that height instead (a body held up by a bench or pad), fix.up lifts it off.
+ * Returns posed height, the furthest reach from the vertical axis (for spacing
+ * and framing) and how low the lowest point was before the move.
  */
 const M = BONES.map(() => new THREE.Matrix4());
 const _inv = new THREE.Matrix4();
 const _tm = new THREE.Matrix4();
-export function settle(rig, rest, idx, wt) {
+export function settle(rig, rest, idx, wt, hang, k = 1, fix) {
   rig.mesh.updateMatrixWorld(true);
   _inv.copy(rig.mesh.matrixWorld).invert();
   rig.bones.forEach((b, i) => M[i].multiplyMatrices(_inv, b.matrixWorld).multiply(_tm.makeTranslation(-rig.rest[i].x, -rig.rest[i].y, -rig.rest[i].z)));
@@ -944,10 +1240,14 @@ export function settle(rig, rest, idx, wt) {
     if (ox * ox + oz * oz > r2) r2 = ox * ox + oz * oz;
   }
   lo /= 255;
+  const low = lo;
+  if (fix?.lo !== undefined) lo += (fix.lo - lo) * k; // held at one height by what it lies on: the lowest point of the whole exercise on the floor
+  if (fix?.up) lo -= fix.up * k; // off the floor (m at this body's scale): on a raised bench, or in a jump's flight
+  if (hang !== undefined) lo += ((grip(rig, 'L', new V3()).y + grip(rig, 'R', new V3()).y) / 2 - hang - lo) * k; // the hands on a bar at this height (k of the way from the floor)
   rig.bones[0].position.y -= lo;
   rig.bones[0].updateMatrixWorld(true);
   for (let i = 1; i < out.length; i += 3) out[i] -= lo;
-  return { height: hi / 255 - lo, reach: Math.sqrt(r2) / 255 };
+  return { height: hi / 255 - lo, reach: Math.sqrt(r2) / 255, lo: low };
 }
 /** After any change: limits, shoulder rhythm, balance, floor. */
 export function finish(rig, rest, idx, wt) {
@@ -962,6 +1262,13 @@ export function getPose(rig, h) {
   const q = {};
   rig.bones.forEach((b, i) => { if (1 - Math.abs(b.quaternion.w) > 1e-7) q[BONES[i][0]] = b.quaternion.toArray().map((x) => +x.toFixed(5)); });
   return { q, o: rig.bones[0].position.clone().sub(rig.rest[0]).divideScalar(h).toArray().map((x) => +x.toFixed(5)) };
+}
+/** Pose a fraction f of the way from pose A to pose B (getPose form, null for rest), joint by joint, as it comes: no limits or balance, settle() sets it down. */
+export function tweenPose(rig, A, B, f, h) {
+  const q = (P, n) => P?.q?.[n] ?? [0, 0, 0, 1];
+  rig.bones.forEach((b, i) => b.quaternion.slerpQuaternions(_q.fromArray(q(A, BONES[i][0])), _p.fromArray(q(B, BONES[i][0])), f));
+  rig.bones[0].position.copy(rig.rest[0]).addScaledVector(_a.fromArray(A?.o ?? [0, 0, 0]).lerp(_b.fromArray(B?.o ?? [0, 0, 0]), f), h);
+  rig.mesh.updateMatrixWorld(true);
 }
 /** No pose (null), or one saved in an older shape, is the rest pose; any pose then goes only as far as this body allows. */
 export function setPose(rig, pose, h) {

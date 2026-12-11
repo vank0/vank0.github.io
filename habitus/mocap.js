@@ -3,7 +3,7 @@
 // device. Landmarks come in metres on camera axes. They are smoothed
 // (one-euro filter), mirrored like a mirror image (your right hand moves the
 // body's left, the one on your right on screen), and turned into bone
-// directions for rig.track().
+// directions for rig.track(), which keeps each joint within human speed.
 const VER = '1.3.0';
 const CDN = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VER}`;
 const MODELS = 'https://storage.googleapis.com/mediapipe-models';
@@ -13,7 +13,10 @@ let stream = null;
 let video = null;
 let run = 0; // each start() its own run: a stop, or a newer start, ends an older one mid-way
 
-/** Camera into the video element; every new frame calls onFrame(track or null when nobody is in view, time). */
+/**
+ * Camera into the video element; every new frame calls onFrame(track or null
+ * when nobody is in view, time, the frame as pack() keeps it).
+ */
 export async function start(el, onFrame, onStatus) {
   const me = ++run;
   video = el;
@@ -29,6 +32,7 @@ export async function start(el, onFrame, onStatus) {
   }
   if (me !== run) return;
   onStatus('');
+  const read = reader();
   let shown = -1;
   const tick = () => {
     if (me !== run) return;
@@ -37,7 +41,8 @@ export async function start(el, onFrame, onStatus) {
     if (video.readyState < 2 || video.currentTime === shown) return;
     shown = video.currentTime;
     const t = performance.now();
-    onFrame(read(tasks.pose.detectForVideo(video, t), tasks.hands.recognizeForVideo(video, t), t), t);
+    const raw = pack(tasks.pose.detectForVideo(video, t), tasks.hands.recognizeForVideo(video, t));
+    onFrame(read(raw, t), t, raw);
   };
   tick();
 }
@@ -46,7 +51,6 @@ export function stop() {
   stream?.getTracks().forEach((t) => t.stop());
   stream = null;
   if (video) video.srcObject = null;
-  reset();
 }
 async function load() {
   const mp = await import(`${CDN}/vision_bundle.mjs`);
@@ -78,15 +82,36 @@ const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
 const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b) / (Math.hypot(...a) * Math.hypot(...b) || 1))));
 const clamp01 = (x) => Math.max(0, Math.min(1, x));
 /** Mirror image in body axes (+x the body's left, +y up, +z toward you): MediaPipe has x right, y down, z away. */
-const body = (l) => [-l.x, -l.y, -l.z];
+const body = (l) => [-l[0], -l[1], -l[2]];
+const round = (k) => (x) => Math.round(x * k) / k;
+
+/**
+ * One frame of MediaPipe results as plain numbers, what a take keeps: per body
+ * landmark [x, y, z (metres), x, y (share of the picture), visibility], per
+ * hand its 21 points (metres), where its wrist is in the picture and the
+ * gesture seen. Millimetres are plenty; the hands keep a tenth of one.
+ */
+export function pack(pose, hands) {
+  const W = pose.worldLandmarks?.[0];
+  if (!W) return null;
+  const N = pose.landmarks?.[0] ?? W;
+  const mm = round(1e3);
+  return {
+    body: W.map((l, i) => [l.x, l.y, l.z, N[i].x, N[i].y, N[i].visibility ?? 1].map(mm)),
+    hands: (hands.worldLandmarks || []).map((H, k) => {
+      const g = hands.gestures?.[k]?.[0];
+      return { points: H.map((l) => [l.x, l.y, l.z].map(round(1e4))), at: [hands.landmarks[k][0].x, hands.landmarks[k][0].y].map(mm), gesture: g ? [g.categoryName, mm(g.score)] : null };
+    }),
+  };
+}
 
 /** One-euro filter (Casiez et al. 2012): steady when still, little lag when moving. */
-function euro(min = 1.2, beta = 1.5) {
+function euro(min = 0.8, beta = 1.5) {
   let x = null;
   let dx = 0;
   let t0 = 0;
   const a = (cut, dt) => 1 / (1 + 1 / (2 * Math.PI * cut * dt));
-  return (v, t) => {
+  const f = (v, t) => {
     if (x === null) { x = v; t0 = t; return v; }
     const dt = Math.max(1e-3, (t - t0) / 1000);
     t0 = t;
@@ -94,18 +119,16 @@ function euro(min = 1.2, beta = 1.5) {
     x += a(min + beta * Math.abs(dx), dt) * (v - x);
     return x;
   };
+  return f;
 }
-let filters = new Map();
-let held = {};
-const smooth = (key, v, t) => {
-  let f = filters.get(key);
-  if (!f) filters.set(key, (f = [euro(), euro(), euro()]));
-  return v.map((x, k) => f[k](x, t));
-};
-export function reset() {
-  filters = new Map();
-  held = {};
-}
+// A body point cannot leave its course at once either: a reading off where the
+// last good ones were heading by more than their own scatter allows (3.5 times
+// its running spread, at least SLIP) plus what 10 g of push gives in the time
+// (a fast punch) is taken for a slip of the camera's, and the point keeps its
+// course; if the readings stay off for BRIEF, they were right after all.
+const SLIP = 0.02; // m
+const PUSH = 100; // m/s²
+const BRIEF = 150; // ms
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const unit = (a, k = 1) => { const l = Math.hypot(...a) / k || 1; return a.map((x) => x / l); };
@@ -129,41 +152,66 @@ function fingers(H, s) {
   return out;
 }
 
-/** Landmarks of one frame to { trunk, dirs, frames, turn, hands, gestures } for rig.track(), or null. */
-export function read(pose, hands, t) {
-  const W = pose.worldLandmarks?.[0];
-  if (!W) return null;
-  const N = pose.landmarks?.[0] ?? W;
-  const P = { nose: smooth('p0', body(W[NOSE]), t) };
+/**
+ * A reader of one stream of frames (it smooths over time): reader()(frame from
+ * pack(), time in ms) gives { at, trunk, dirs, frames, turn, hands, gestures }
+ * for rig.track(), or null when nobody is in view.
+ */
+export function reader() {
+  const filters = new Map();
+  const held = {};
+  const seen = [];
+  const smooth = (key, v, t, gate) => {
+    let f = filters.get(key);
+    if (!f) filters.set(key, (f = { e: [euro(), euro(), euro()], t, at: v, go: [0, 0, 0], spread: 0.03 ** 2, since: undefined }));
+    if (gate) {
+      const dt = (t - f.t) / 1000;
+      const p = f.at.map((x, k) => x + f.go[k] * dt);
+      const off = Math.hypot(v[0] - p[0], v[1] - p[1], v[2] - p[2]);
+      const ok = off <= SLIP + 3.5 * Math.sqrt(f.spread) + (PUSH * dt * dt) / 2;
+      if (ok) f.spread += 0.05 * (off * off - f.spread);
+      f.since = ok ? undefined : (f.since ?? t);
+      const coast = !ok && t - f.since < BRIEF;
+      if (coast) v = p;
+      f.go = coast ? f.go.map((g) => g * 0.7) : ok && dt > 0 ? f.go.map((g, k) => (g + (v[k] - f.at[k]) / dt) / 2) : [0, 0, 0];
+      f.at = v;
+    }
+    f.t = t;
+    return v.map((x, k) => f.e[k](x, t));
+  };
+  return (frame, t) => frame && read(frame, t, smooth, held, seen);
+}
+function read({ body: W, hands }, t, smooth, held, seen) {
+  const P = { nose: smooth('p0', body(W[NOSE]), t, true) };
   const see = {};
   for (const s of ['L', 'R']) {
     const you = LM[s === 'L' ? 'R' : 'L']; // the mirror: the body's left is your right
     for (const [k, i] of Object.entries(you)) {
-      P[k + s] = smooth(`p${i}`, body(W[i]), t);
-      see[k + s] = N[i].visibility > 0.5;
+      P[k + s] = smooth(`p${i}`, body(W[i]), t, true);
+      see[k + s] = seen[i] = W[i][5] > (seen[i] ? 0.4 : 0.6); // a margin, so a limb at the edge of the picture does not flicker in and out
     }
   }
   const dirs = {};
-  const keep = (n, v, ok) => {
-    if (ok) held[n] = { v, t };
+  const hold = (n, v) => { // something out of view goes on as last seen, for a while
+    if (v) held[n] = { v, t };
     else if (held[n] && t - held[n].t < HOLD) v = held[n].v;
-    else return;
-    dirs[n] = v;
+    return v || null;
   };
+  const keep = (n, v, ok) => { if (hold(n, ok && v)) dirs[n] = held[n].v; };
   // Hips out of the picture (at a desk): MediaPipe still guesses them, too
   // loosely to go by; the trunk then keeps its own line and turns only with
   // the shoulders.
-  const hipsSeen = see.hipL && see.hipR;
   const shoulders = mid(P.shL, P.shR);
-  const trunk = { x: sub(P.shL, P.shR), y: hipsSeen ? sub(shoulders, mid(P.hipL, P.hipR)) : null };
+  const hipLine = sub(P.hipL, P.hipR);
+  const hips = hold('hips', see.hipL && see.hipR && { y: sub(shoulders, mid(P.hipL, P.hipR)), turn: Math.atan2(-hipLine[2], hipLine[0]) });
+  const trunk = { x: sub(P.shL, P.shR), y: hips?.y ?? null };
   const ears = mid(P.earL, P.earR);
   dirs.neck = sub(ears, shoulders);
   const frames = {
     // ponytail: no per-person calibration; halfway between the eyes and the nose tip is about level with the ears when looking ahead
     head: { z: sub(mid(mid(P.eyeL, P.eyeR), P.nose), ears), x: sub(P.earL, P.earR) },
   };
-  const hipLine = sub(P.hipL, P.hipR);
-  const turn = hipsSeen ? Math.atan2(-hipLine[2], hipLine[0]) : 0;
+  const turn = hips?.turn ?? 0;
   for (const s of ['L', 'R']) {
     const arm = see['el' + s] && see['wr' + s];
     keep(`upperarm.${s}`, sub(P['el' + s], P['sh' + s]), arm);
@@ -176,20 +224,19 @@ export function read(pose, hands, t) {
   }
   // Hands: each goes to the side whose wrist it is at in the picture.
   const gestures = [];
-  (hands.worldLandmarks || []).forEach((HW, k) => {
-    const w = hands.landmarks[k][0];
-    const yours = Math.hypot(N[15].x - w.x, N[15].y - w.y) < Math.hypot(N[16].x - w.x, N[16].y - w.y) ? 'L' : 'R';
+  const near = (i, [x, y]) => Math.hypot(W[i][3] - x, W[i][4] - y);
+  for (const { points, at, gesture: g } of hands) {
+    const yours = near(15, at) < near(16, at) ? 'L' : 'R';
     const s = yours === 'L' ? 'R' : 'L';
-    const H = HW.map((l, i) => smooth(`h${s}${i}`, body(l), t));
+    const H = points.map((l, i) => smooth(`h${s}${i}`, body(l), t));
     dirs[`hand.${s}`] = sub(H[9], H[0]); // wrist to the middle knuckle
     held[`fingers.${s}`] = { v: fingers(H, s), t };
-    const g = hands.gestures?.[k]?.[0];
-    if (g && GESTURES[g.categoryName] && g.score > 0.6) gestures.push(`${yours === 'L' ? 'лява' : 'дясна'}: ${GESTURES[g.categoryName]}`);
-  });
+    if (g && Object.hasOwn(GESTURES, g[0]) && g[1] > 0.6) gestures.push(`${yours === 'L' ? 'лява' : 'дясна'}: ${GESTURES[g[0]]}`);
+  }
   const shapes = {};
   for (const s of ['L', 'R']) {
     const h = held[`fingers.${s}`];
     if (h && t - h.t < HOLD) shapes[s] = h.v;
   }
-  return { trunk, dirs, frames, turn, hands: shapes, gestures };
+  return { at: t, trunk, dirs, frames, turn, hands: shapes, gestures };
 }

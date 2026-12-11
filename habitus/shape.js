@@ -125,11 +125,15 @@ export function volume(P, tris, ox = 0, oy = 0, oz = 0) {
 
 /**
  * Tape-measure girth at height y: the horizontal cross-section loop that encloses
- * the body's midline, measured as its convex-hull perimeter (a tape bridges hollows).
- * Returns 0 when no loop encloses the midline (e.g. between the legs).
+ * the probe (x = px, between the front-most and back-most points within pw of it;
+ * the body's midline by default), measured as its convex-hull perimeter (a tape
+ * bridges hollows). per is 0 when no loop encloses the probe (e.g. between the
+ * legs). The hull comes back as mesh edges [i, j, s]: point = P[i] + s·(P[j] − P[i]),
+ * so a ring drawn from them follows the skin in any pose.
  */
-export function girth(P, tris, y) {
+export function ring(P, tris, y, px = 0, pw = 0.15) {
   const pts = []; // x,z per crossing edge
+  const ref = []; // i, j, s per crossing edge
   const key = new Map(); // edge "i_j" → point index
   const seg = []; // pairs of point indices
   const at = (i, j) => {
@@ -141,6 +145,7 @@ export function girth(P, tris, y) {
       const s = yi / (yi - yj);
       p = pts.length / 2;
       pts.push(P[i * 3] + s * (P[j * 3] - P[i * 3]), P[i * 3 + 2] + s * (P[j * 3 + 2] - P[i * 3 + 2]));
+      ref.push(i, j, s);
       key.set(k, p);
     }
     return p;
@@ -155,7 +160,8 @@ export function girth(P, tris, y) {
     }
     if (e.length === 2) seg.push(e[0], e[1]);
   }
-  if (!seg.length) return 0;
+  const none = { per: 0, area: 0, edges: [], cx: px, cz: 0 };
+  if (!seg.length) return none;
   // Union-find the segments into loops.
   const np = pts.length / 2;
   const par = Int32Array.from({ length: np }, (_, i) => i);
@@ -164,17 +170,17 @@ export function girth(P, tris, y) {
     return i;
   };
   for (let s = 0; s < seg.length; s += 2) par[find(seg[s])] = find(seg[s + 1]);
-  // Midline probe: halfway between the front-most and back-most points near x = 0.
+  // Probe: halfway between the front-most and back-most points near x = px.
   let zf = -Infinity;
   let zb = Infinity;
   for (let p = 0; p < np; p++)
-    if (Math.abs(pts[p * 2]) < 0.15) {
+    if (Math.abs(pts[p * 2] - px) < pw) {
       zf = Math.max(zf, pts[p * 2 + 1]);
       zb = Math.min(zb, pts[p * 2 + 1]);
     }
-  if (!(zf > zb)) return 0;
+  if (!(zf > zb)) return none;
   const pz = (zf + zb) / 2;
-  // Ray-cast +x from (0, pz); a loop with an odd crossing count encloses it.
+  // Ray-cast +x from (px, pz); a loop with an odd crossing count encloses it.
   const cross = new Map();
   for (let s = 0; s < seg.length; s += 2) {
     const a = seg[s];
@@ -183,26 +189,30 @@ export function girth(P, tris, y) {
     const zb2 = pts[b * 2 + 1];
     if (za < pz === zb2 < pz) continue;
     const x = pts[a * 2] + ((pz - za) / (zb2 - za)) * (pts[b * 2] - pts[a * 2]);
-    if (x > 0) {
+    if (x > px) {
       const r = find(a);
       cross.set(r, (cross.get(r) || 0) + 1);
     }
   }
-  let best = -1;
-  let bestArea = 0;
+  let best = none;
   for (const [r, c] of cross) {
     if (c % 2 === 0) continue;
     // Several loops can nest (e.g. hands beside the hips never do, but be safe): take the largest.
-    const hx = [];
-    const hz = [];
-    for (let p = 0; p < np; p++) if (find(p) === r) { hx.push(pts[p * 2]); hz.push(pts[p * 2 + 1]); }
-    const [per, area] = hull(hx, hz);
-    if (area > bestArea) { bestArea = area; best = per; }
+    const ids = [];
+    for (let p = 0; p < np; p++) if (find(p) === r) ids.push(p);
+    const hx = ids.map((p) => pts[p * 2]);
+    const hz = ids.map((p) => pts[p * 2 + 1]);
+    const [per, area, h] = hull(hx, hz);
+    if (area > best.area) {
+      const edges = h.map((k) => [ref[ids[k] * 3], ref[ids[k] * 3 + 1], ref[ids[k] * 3 + 2]]);
+      best = { per, area, edges, cx: h.reduce((a, k) => a + hx[k], 0) / h.length, cz: h.reduce((a, k) => a + hz[k], 0) / h.length };
+    }
   }
-  return best > 0 ? best : 0;
+  return best;
 }
+export const girth = (P, tris, y) => ring(P, tris, y).per;
 
-/** Convex hull perimeter and area (monotone chain). */
+/** Convex hull perimeter, area and corner indices, in order (monotone chain). */
 function hull(xs, zs) {
   const idx = xs.map((_, i) => i).sort((a, b) => xs[a] - xs[b] || zs[a] - zs[b]);
   const cr = (o, a, b) => (xs[a] - xs[o]) * (zs[b] - zs[o]) - (zs[a] - zs[o]) * (xs[b] - xs[o]);
@@ -226,7 +236,7 @@ function hull(xs, zs) {
     per += Math.hypot(xs[b] - xs[a], zs[b] - zs[a]);
     area += xs[a] * zs[b] - xs[b] * zs[a];
   }
-  return [per, Math.abs(area) / 2];
+  return [per, Math.abs(area) / 2, h];
 }
 
 // ---------------------------------------------------------------------------
@@ -562,25 +572,90 @@ function vertexAreas(P, tris, n) {
 // build-data.mjs keeps the same face groups.
 export const NAVEL = 4328;
 
-/** Tape measurements of a solved body (metres in), cm out. Waist: navel for men, narrowest for women (as the Navy method measures). */
-export function measure(P, tris, sex) {
+/**
+ * Tape measurements of a solved body (metres in), cm out, and where each is
+ * taken (at: height, and the x of the loop measured). Waist: navel for men,
+ * narrowest for women; hip: the buttocks' furthest point back (as the Navy
+ * method measures both). Chest: fullest below the
+ * armpits. Thigh (with the joints J): the left thigh 2 cm below where it parts
+ * from the other leg, just under the buttock.
+ */
+export function measure(P, tris, sex, J) {
   const [, top] = yRange(P);
   const scan = (lo, hi, better) => {
-    let best = 0;
+    let best = { cm: 0, y: lo * top };
     for (let f = lo; f <= hi; f += 0.004) {
-      const g = girth(P, tris, f * top);
-      if (g > 0 && (!best || better(g, best))) best = g;
+      const g = girth(P, tris, f * top) * 100;
+      if (g > 0 && (!best.cm || better(g, best.cm))) best = { cm: g, y: f * top };
     }
-    return best * 100;
+    return best;
   };
-  const navel = girth(P, tris, P[NAVEL * 3 + 1]) * 100;
-  return {
-    neck: scan(0.8, 0.88, (a, b) => a < b),
-    waist: sex === 'male' ? navel : scan(0.55, 0.68, (a, b) => a < b),
-    navel,
-    hip: scan(0.44, 0.58, (a, b) => a > b),
-  };
+  const j = (n) => JOINTS.findIndex(([m]) => m === n) * 3;
+  // Neck (with the joints): the narrowest slice square to the neck's own axis (C7
+  // to the skull base), as the tape goes round it sloping down to the front; a
+  // level slice of a muscular neck takes in the trapezius. at: [y, 0, tilt, pivot y, z].
+  let neck = scan(0.8, 0.88, (a, b) => a < b);
+  let neckAt = [neck.y, 0];
+  if (J) {
+    const [y0, z0] = [J[j('neck') + 1], J[j('neck') + 2]];
+    const dy = J[j('head') + 1] - y0;
+    const dz = J[j('head') + 2] - z0;
+    const a = Math.atan2(dz, dy);
+    const len = Math.hypot(dy, dz);
+    const R = tiltX(P, a, y0, z0);
+    neck = { cm: 0, y: y0 + len / 2 };
+    for (let t = 0.1; t <= 0.9; t += 0.025) {
+      const g = girth(R, tris, y0 + t * len) * 100;
+      if (g > 0 && (!neck.cm || g < neck.cm)) neck = { cm: g, y: y0 + t * len };
+    }
+    neckAt = [neck.y, 0, a, y0, z0];
+  }
+  const navel = { cm: girth(P, tris, P[NAVEL * 3 + 1]) * 100, y: P[NAVEL * 3 + 1] };
+  const waist = sex === 'male' ? navel : scan(0.55, 0.68, (a, b) => a < b);
+  let back = Infinity; // hip: where the buttocks stand out furthest behind, seen from the side (the Navy site)
+  let by = 0.5 * top;
+  for (let v = 0; v < P.length; v += 3) if (Math.abs(P[v]) < 0.1 && P[v + 1] > 0.44 * top && P[v + 1] < 0.58 * top && P[v + 2] < back) { back = P[v + 2]; by = P[v + 1]; }
+  const hip = { cm: girth(P, tris, by) * 100, y: by };
+  let chest = { cm: 0, y: 0.72 * top };
+  for (let f = 0.66, last = 0; f <= 0.76; f += 0.004) { // up to where the arms join the slice
+    const g = girth(P, tris, f * top) * 100;
+    if (last && g > last * 1.08) break;
+    if (g > chest.cm) chest = { cm: g, y: f * top };
+    last = g;
+  }
+  const out = { neck: neck.cm, chest: chest.cm, waist: waist.cm, navel: navel.cm, hip: hip.cm, at: { neck: neckAt, chest: [chest.y, 0], waist: [waist.y, 0], hip: [hip.y, 0] } };
+  if (J) {
+    const hx = J[j('hip.L')];
+    const hy = J[j('hip.L') + 1];
+    const ky = J[j('knee.L') + 1];
+    let y = hy - 0.35 * (hy - ky); // legs that never part
+    for (let yy = hy, last = 0; yy > hy - 0.6 * (hy - ky); yy -= 0.005) {
+      const g = ring(P, tris, yy, hx, 0.04).per;
+      if (last && g < last * 0.75) { y = yy - 0.02; break; }
+      last = g;
+    }
+    out.thigh = ring(P, tris, y, hx, 0.04).per * 100;
+    out.at.thigh = [y, hx];
+  }
+  return out;
 }
+
+/** P turned about the x axis through (y0, z0) by a (radians): a level slice of the copy is a slice of P tilted forward by a. */
+function tiltX(P, a, y0, z0) {
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const R = new Float32Array(P.length);
+  for (let v = 0; v < P.length; v += 3) {
+    const y = P[v + 1] - y0;
+    const z = P[v + 2] - z0;
+    R[v] = P[v];
+    R[v + 1] = y0 + y * c + z * s;
+    R[v + 2] = z0 - y * s + z * c;
+  }
+  return R;
+}
+/** The tape loop of site at (from measure) on the body P: the trunk around its midline, a thigh around x, the neck square to its axis. */
+export const tapeRing = (P, tris, [y, x, a, y0, z0]) => (a ? ring(tiltX(P, a, y0, z0), tris, y) : ring(P, tris, y, x, x ? 0.04 : 0.15));
 
 /** US Navy circumference method (Hodgdon & Beckett 1984, DoDI 1308.3), inputs in cm. */
 export function navyBF(sex, heightCm, neckCm, waistCm, hipCm) {
@@ -588,4 +663,13 @@ export function navyBF(sex, heightCm, neckCm, waistCm, hipCm) {
   return sex === 'male'
     ? 86.01 * lg(waistCm - neckCm) - 70.041 * lg(heightCm) + 36.76
     : 163.205 * lg(waistCm + hipCm - neckCm) - 97.684 * lg(heightCm) - 78.387;
+}
+/**
+ * Body fat % from the tape (cm): the mean of the US Navy formula and RFM
+ * (Woolcott and Bergman 2018), the pair the body shapes are measured to fit.
+ * g: neck, waist, hip and navel (RFM's waist is at the navel).
+ */
+export function tapeBF(sex, heightCm, g) {
+  const rfm = (sex === 'male' ? 64 : 76) - 20 * (heightCm / g.navel);
+  return (navyBF(sex, heightCm, g.neck, g.waist, g.hip) + rfm) / 2;
 }
