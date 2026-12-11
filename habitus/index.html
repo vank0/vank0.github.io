@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Телосложение 3D</title>
-<meta name="claude:search" content="Интерактивни 3D модели на мъж (син) и жена (розова), чието телосложение следва ръст, тегло и процент мазнини в реалистични граници. Карта на дебелината на мастния слой, скелет със стави, които се влачат, за да поставиш телата в поза, и готови пози като Т-поза, крачка и клек, и 938 упражнения в движение с оцветени работещи мускули. Прилича на 3D боди скенер, на манекен за пози и на анатомичен атлас на упражненията.">
+<meta name="claude:search" content="Интерактивни 3D модели на мъж и жена, чието телосложение следва ръст, тегло и процент мазнини в реалистични граници. Карта на дебелината на мастния слой, скелет със стави, които се влачат, за да поставиш телата в поза, и готови пози като Т-поза, крачка и клек, и 938 упражнения в движение с оцветени работещи мускули. Прилича на 3D боди скенер, на манекен за пози и на анатомичен атлас на упражненията.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -18,10 +18,10 @@
 /* VOICE everyday, clinical-calm: a body-composition lab
    IDEA a 3D body-scanner bay: two figures on turntables beside their tape readouts
    PICTURE the two live bodies, large, with a fat-thickness heat map on demand
-   COLOUR studio white (graphite at night); the bodies' own blue and pink; heat yellow → crimson
+   COLOUR studio white (graphite at night); the bodies one neutral clay grey under studio light; heat yellow → crimson
    TYPE IBM Plex Sans 600 titles + 400 text, tabular figures in readouts
    LAYOUT laptop: men's panel | stage | women's panel; 720px: stage over two panels; phone: sticky stage, panels below */
-:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#0f1012);--ink:light-dark(#15171a,#ebebe8);--mute:light-dark(#585c63,#a0a5ac);--line:light-dark(#d8d8d3,#2c2e33);--card:light-dark(#ffffff,#18191c);--st1:light-dark(#ffffff,#24262b);--st2:light-dark(#e4e3de,#111215);--m:#3a76db;--f:#e0679e}
+:root{color-scheme:light dark;--bg:light-dark(#f3f3f1,#0f1012);--ink:light-dark(#15171a,#ebebe8);--mute:light-dark(#585c63,#a0a5ac);--line:light-dark(#d8d8d3,#2c2e33);--card:light-dark(#ffffff,#18191c);--st1:light-dark(#ffffff,#24262b);--st2:light-dark(#e4e3de,#111215);--m:var(--ink);--f:var(--ink)}
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -79,7 +79,7 @@ h1{font-weight:600;font-size:clamp(32px,4.2vw,46px);line-height:1.05;letter-spac
 .clock{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
 .legend{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(300px,calc(100% - 24px));background:color-mix(in srgb,var(--card) 90%,transparent);border:1px solid var(--line);border-radius:14px;padding:8px 12px 6px;font-size:13px}
 .legend b{font-weight:500}
-.ramp{height:10px;border-radius:5px;margin:6px 0 2px;background:linear-gradient(90deg,#dfe3ea 0%,#ffe066 25%,#ffa21f 40%,#f2542d 70%,#b0173a)}
+.ramp{height:10px;border-radius:5px;margin:6px 0 2px;background:linear-gradient(90deg,#bab6b0 0%,#ffe066 25%,#ffa21f 40%,#f2542d 70%,#b0173a)}
 .ticks{display:flex;justify-content:space-between;color:var(--mute);font-variant-numeric:tabular-nums}
 .hint{position:absolute;left:14px;bottom:10px;margin:0;font-size:13px;color:var(--mute)}
 .chip{position:absolute;right:12px;bottom:12px;background:var(--ink);color:var(--bg);font-weight:500}
@@ -131,7 +131,6 @@ h1{font-weight:600;font-size:clamp(32px,4.2vw,46px);line-height:1.05;letter-spac
 #p-male{grid-area:male}
 #p-female{grid-area:female;--accent:var(--f)}
 .panel h2{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-size:22px;font-weight:600;letter-spacing:-.01em}
-.panel h2 .dot{width:14px;height:14px;border-radius:50%;background:var(--accent)}
 .panel h2 button{margin-left:auto;font:inherit;font-size:13px;font-weight:400;color:var(--mute);background:none;border:0;padding:8px 0 8px 8px;min-height:36px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .field{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 12px;margin-top:10px}
 .field label{font-weight:500}
@@ -190,7 +189,7 @@ footer{color:var(--mute);font-size:14px;padding-bottom:32px}
 <main class="wrap lab">
   <div class="stage">
     <div class="view">
-      <canvas id="c" tabindex="0" aria-label="3D модели на мъж (син) и жена (розова) с телосложение по въведените стойности. Стрелките ги завъртат."></canvas>
+      <canvas id="c" tabindex="0" aria-label="3D модели на мъж и жена с телосложение по въведените стойности. Стрелките ги завъртат."></canvas>
       <canvas id="ov" aria-hidden="true"></canvas>
       <p class="status" id="status">Зареждане на моделите…</p>
       <div class="bar">
@@ -261,7 +260,7 @@ footer{color:var(--mute);font-size:14px;padding-bottom:32px}
   </div>
 
   <section class="panel" id="p-male" aria-labelledby="m-title">
-    <h2 id="m-title"><span class="dot" aria-hidden="true"></span>Мъж<button type="button" data-reset="male">По подразбиране</button></h2>
+    <h2 id="m-title">Мъж<button type="button" data-reset="male">По подразбиране</button></h2>
     <div class="field"><label for="m-h">Ръст</label><span class="num"><input id="m-h" inputmode="decimal" autocomplete="off"><span>cm</span></span><input type="range" id="m-h-r" min="140" max="210" step="1" aria-label="Ръст на мъжа"></div>
     <div class="field"><label for="m-w">Тегло</label><span class="num"><input id="m-w" inputmode="decimal" autocomplete="off"><span>kg</span></span><input type="range" id="m-w-r" min="30" max="200" step="0.5" aria-label="Тегло на мъжа"></div>
     <div class="field"><label for="m-bf">Мазнини</label><span class="num"><input id="m-bf" inputmode="decimal" autocomplete="off"><span>%</span></span><input type="range" id="m-bf-r" min="3" max="55" step="0.5" aria-label="Процент мазнини на мъжа"></div>
@@ -277,7 +276,7 @@ footer{color:var(--mute);font-size:14px;padding-bottom:32px}
   </section>
 
   <section class="panel" id="p-female" aria-labelledby="f-title">
-    <h2 id="f-title"><span class="dot" aria-hidden="true"></span>Жена<button type="button" data-reset="female">По подразбиране</button></h2>
+    <h2 id="f-title">Жена<button type="button" data-reset="female">По подразбиране</button></h2>
     <div class="field"><label for="f-h">Ръст</label><span class="num"><input id="f-h" inputmode="decimal" autocomplete="off"><span>cm</span></span><input type="range" id="f-h-r" min="140" max="210" step="1" aria-label="Ръст на жената"></div>
     <div class="field"><label for="f-w">Тегло</label><span class="num"><input id="f-w" inputmode="decimal" autocomplete="off"><span>kg</span></span><input type="range" id="f-w-r" min="30" max="200" step="0.5" aria-label="Тегло на жената"></div>
     <div class="field"><label for="f-bf">Мазнини</label><span class="num"><input id="f-bf" inputmode="decimal" autocomplete="off"><span>%</span></span><input type="range" id="f-bf-r" min="10" max="60" step="0.5" aria-label="Процент мазнини на жената"></div>

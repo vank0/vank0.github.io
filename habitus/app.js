@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { decode, makeModel, solve, measure, tapeRing, tapeBF, fit, vertexNormals, LIMITS, REGIONS, JOINTS, BONES } from './shape.js';
 import { MUSCLES, muscleLabels, neighbours, tint } from './muscles.js';
 import { makeRig, setRest, getPose, setPose, tweenPose, jointWorld, dragStart, dragTo, applyPose, perform, grip, setHand, track, finish, settle, turnJoint, jointAngle, jointRange, JOINT_MOVES, HANDLES, SEGMENTS, FINGER_JOINT, JI, BI } from './rig.js';
@@ -17,7 +21,8 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 const SEXES = ['male', 'female'];
 const KEY = { male: 'm', female: 'f' };
 const DEFAULTS = { male: { h: 178, w: 78, bf: 19 }, female: { h: 165, w: 62, bf: 30 } }; // ≈ population-typical at 30 (Gallagher 2000)
-const COLOR = { male: '#3a76db', female: '#e0679e' };
+const BODY = new THREE.Color('#bab6b0'); // one neutral clay grey for both: no skin, no sex colours
+const HOT = '#22d3ee'; // the joint under the pointer or in the sliders
 // ACE categories: [upper bound (exclusive), label].
 const ACE = {
   male: [[6, 'есенциални'], [14, 'атлетично'], [18, 'във форма'], [25, 'средно'], [Infinity, 'затлъстяване']],
@@ -25,7 +30,6 @@ const ACE = {
 };
 const HEAT_MAX = 4; // cm at the crimson end of the scale
 const HEAT = ['#ffe066', '#ffa21f', '#f2542d', '#b0173a'].map((c) => new THREE.Color(c));
-const WHITE = new THREE.Color('#ffffff');
 const STORE = 'habitus:v1';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -85,30 +89,44 @@ try {
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.VSMShadowMap; // blurred, so the key reads as a big softbox, not a bare bulb
+// A photo studio: the room lights everything softly, one big key above front-left
+// casts soft shadows (the bodies onto themselves too), a cool rim from behind
+// draws the silhouette, and ambient occlusion darkens creases and contacts.
 const scene = new THREE.Scene();
 scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.55;
-const key = new THREE.DirectionalLight('#ffffff', 2.2);
-key.position.set(-1.6, 4.2, 3.2);
+scene.environmentIntensity = 0.3; // fill well under the key (about 3 : 1), so the forms model
+const key = new THREE.DirectionalLight('#fff4e8', 3.6);
+key.position.set(-2.6, 4, 2.4);
 key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048);
 Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 3, bottom: -1, near: 0.5, far: 12 });
-key.shadow.radius = 6;
-key.shadow.bias = -0.0004;
+key.shadow.radius = 10;
+key.shadow.blurSamples = 16;
+key.shadow.bias = -0.0005;
+key.shadow.normalBias = 0.01;
 scene.add(key);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.16 }));
+const rim = new THREE.DirectionalLight('#e8efff', 1.8);
+rim.position.set(2.4, 3, -3.6);
+scene.add(rim);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.28 }));
 ground.rotation.x = -Math.PI / 2;
 ground.receiveShadow = true;
 scene.add(ground);
 const cam = new THREE.PerspectiveCamera(26, 1, 0.05, 60);
 const camNow = { tx: 0, ty: 0.9, dist: 6 };
-const material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.52, metalness: 0, sheen: 0.35, sheenRoughness: 0.55, sheenColor: new THREE.Color('#ffffff') });
+const material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, specularIntensity: 0.6, sheen: 0.2, sheenRoughness: 0.7, sheenColor: new THREE.Color('#ffffff') });
+// Multisampled, since the canvas's own antialiasing is lost once frames go through passes.
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+composer.addPass(new RenderPass(scene, cam));
+const ao = new GTAOPass(scene, cam);
+ao.updateGtaoMaterial({ radius: 0.3, scale: 1.6, distanceFallOff: 0.5, samples: 16 }); // metres; armpits, crotch, chin, feet on the floor
+composer.addPass(ao);
+composer.addPass(new OutputPass());
 const pickMat = new THREE.MeshBasicMaterial();
 
 let raf = 0;
-const request = () => { if (!raf) raf = requestAnimationFrame(frame); };
-const dirty = new Set(SEXES);
+const request = () => { if (!raf) raf = requestAnimationFrame(frame); };const dirty = new Set(SEXES);
 let D;
 
 try {
@@ -126,7 +144,7 @@ for (const sex of SEXES) {
   g.setAttribute('skinIndex', new THREE.BufferAttribute(D.skin.index, 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(D.skin.weight, 4, true));
   const mesh = new THREE.SkinnedMesh(g, material);
-  mesh.castShadow = true;
+  mesh.castShadow = mesh.receiveShadow = true;
   mesh.frustumCulled = false; // a pose moves it past its rest bounds
   const rig = makeRig(mesh, D.n);
   // Clicks hit-test the posed shape, which settle() keeps in rig.posed.
@@ -138,10 +156,7 @@ for (const sex of SEXES) {
   const pivot = new THREE.Group();
   pivot.add(mesh, pick);
   scene.add(pivot);
-  const base = new THREE.Color(COLOR[sex]);
-  // Under the fat map the body goes to a light tint of its colour, so the heat
-  // runs cool → warm through near-white instead of muddying blue into yellow.
-  bodies[sex] = { sex, g, mesh, pivot, rig, pick, pose: saved.pose?.[sex] ?? null, model: makeModel(D, sex), base, tint: base.clone().lerp(WHITE, 0.5), thick: null, rest: null, reach: 0.6, height: 1.7 };
+  bodies[sex] = { sex, g, mesh, pivot, rig, pick, pose: saved.pose?.[sex] ?? null, model: makeModel(D, sex), thick: null, rest: null, reach: 0.6, height: 1.7 };
 }
 status.hidden = true;
 
@@ -195,7 +210,7 @@ const WORK = { main: new THREE.Color('#e5484d'), help: new THREE.Color('#f5a524'
 let NB = null; // vertex neighbours, for the muscles' soft edges
 function paint(b) {
   const c = b.g.attributes.color.array;
-  const { r, g, b: bl } = view.fat ? b.tint : b.base;
+  const { r, g, b: bl } = BODY;
   const ex = b.labels && moving?.m.muscles; // labels come with the first rebuild
   if (ex && !b.worked) {
     NB ??= neighbours(D.tris, D.n);
@@ -336,7 +351,7 @@ function frame() {
   cam.position.set(camNow.tx, camNow.ty + camNow.dist * Math.sin(view.pitch), camNow.dist * Math.cos(view.pitch));
   cam.lookAt(camNow.tx, camNow.ty, 0);
   if (view.tape) for (const s of SEXES) placeRings(bodies[s]);
-  renderer.render(scene, cam);
+  composer.render();
   if (view.tape) placeTags();
   drawSkeleton();
   syncViews();
@@ -387,7 +402,7 @@ function drawSkeleton() {
       const small = FINGER_JOINT[j];
       ink.beginPath();
       ink.arc(P[j * 2], P[j * 2 + 1], hot ? (small ? 6 : 8) : handle ? (small ? 4 : 5.5) : small ? 2.2 : 3, 0, Math.PI * 2);
-      ink.fillStyle = hot ? COLOR[s] : '#ffffff';
+      ink.fillStyle = hot ? HOT : '#ffffff';
       ink.fill();
       ink.lineWidth = 2;
       ink.strokeStyle = 'rgba(12,13,15,.7)';
@@ -397,7 +412,7 @@ function drawSkeleton() {
       ink.beginPath();
       ink.arc(P[sel.j * 2], P[sel.j * 2 + 1], 11, 0, Math.PI * 2);
       ink.lineWidth = 2.5;
-      ink.strokeStyle = COLOR[s];
+      ink.strokeStyle = HOT;
       ink.stroke();
     }
   }
@@ -442,6 +457,8 @@ new ResizeObserver(() => {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   renderer.setSize(w, h, false);
+  composer.setSize(w, h);
+  ao.setSize(w, h); // ponytail: occlusion at CSS pixels (a quarter of the work on a 2× screen); it is soft anyway
   const dpr = Math.min(devicePixelRatio, 2);
   ov.width = Math.round(w * dpr);
   ov.height = Math.round(h * dpr);
