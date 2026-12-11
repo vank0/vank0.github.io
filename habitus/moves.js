@@ -25,9 +25,9 @@ const plank = (a) => {
 
 export const MOVES = [
   {
-    id: 'squat', name: 'Клек с щанга', view: 90, gear: 'bar', ground: 'feet', over: 'bar', load: 1, width: 0.3,
+    id: 'squat', name: 'Клек с щанга', view: 90, gear: 'bar', ground: 'feet', over: 'bar', load: 1, width: 0.44, shelf: true,
     cues: [
-      'Щангата лежи на трапеца, не на врата; хватът е малко по-широк от раменете.',
+      'Щангата лежи на трапеца, не на врата; хватът е по-широк от раменете, лактите сочат надолу.',
       'Стъпалата на ширината на раменете, пръстите леко навън; коленете вървят над пръстите.',
       'Тазът слиза назад и надолу, докато бедрата минат успоредно на пода; гърбът остава прав, петите на земята.',
       'Щангата се движи отвесно над средата на стъпалото.',
@@ -168,18 +168,62 @@ export const MOVES = [
   },
 ];
 
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const unit = (v) => {
+  const n = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / n, v[1] / n, v[2] / n];
+};
+const angle = (a, b) => Math.acos(Math.max(-1, Math.min(1, dot(a, b))));
+function slerp(a, b, f) {
+  const w = angle(a, b);
+  if (w < 1e-5) return a;
+  const s = Math.sin(w);
+  const p = Math.sin((1 - f) * w) / s;
+  const q = Math.sin(f * w) / s;
+  return [a[0] * p + b[0] * q, a[1] * p + b[1] * q, a[2] * p + b[2] * q];
+}
+/**
+ * From direction a to b along the arc a joint takes: the shorter one, at an even
+ * pace; ends nearly opposite (over 150°) go round through the front, as an arm
+ * swings past the body from behind it to overhead. (A straight blend of nearly
+ * opposite directions passes near zero and flips at once: the limb jumps.)
+ */
+function turnDir(a, b, f) {
+  if (dot(a, b) > -0.87) return slerp(a, b, f);
+  let p = [0, 0, 1];
+  if (Math.abs(dot(p, a)) > 0.95) p = [0, -1, 0]; // already pointing forward or back: round through down
+  const d = dot(p, a);
+  const m = unit([p[0] - d * a[0], p[1] - d * a[1], p[2] - d * a[2]]);
+  const w1 = angle(a, m);
+  const w2 = angle(m, b);
+  const s = f * (w1 + w2);
+  return s < w1 ? slerp(a, m, s / w1) : slerp(m, b, (s - w1) / w2);
+}
+// ponytail: a flat foot's heel-to-toe line at rest, the same on MakeHuman bodies of 165–195 cm (rig.tail of foot);
+// a flat foot (a turn-out in degrees, 'level' = 0) blends with a pointed one through it.
+const FOOT_FLAT = [0, -0.29, 0.957];
+const footDir = (d) => [Math.sin(d * RAD) * FOOT_FLAT[2], FOOT_FLAT[1], Math.cos(d * RAD) * FOOT_FLAT[2]];
 const mixDir = (a, b, f) => {
-  if (a === 'level' || b === 'level') return f < 0.5 ? a : b;
-  if (typeof a === 'number') return a + (b - a) * f; // a flat foot's turn-out, degrees
-  const v = a.map((x, k) => x + (b[k] - x) * f);
-  const n = Math.hypot(...v) || 1;
-  return v.map((x) => x / n);
+  if (a === 'level' && b === 'level') return a;
+  const fa = a === 'level' ? 0 : a;
+  const fb = b === 'level' ? 0 : b;
+  if (typeof fa === 'number' && typeof fb === 'number') return fa + (fb - fa) * f; // a flat foot's turn-out, degrees
+  if (typeof fa === 'number' && f <= 0) return a;
+  if (typeof fb === 'number' && f >= 1) return b;
+  return turnDir(unit(typeof fa === 'number' ? footDir(fa) : fa), unit(typeof fb === 'number' ? footDir(fb) : fb), f);
 };
 /** Speeding up and slowing down as a practised movement does (minimum jerk, Flash and Hogan 1985). */
 const jerk = (u) => u * u * u * (10 - 15 * u + 6 * u * u);
 const mix = (a = 0, b = a, f) => a + (b - a) * f;
 const mixAll = (a, b, f) => a && b && a.map((x, i) => x + (b[i] - x) * f);
-/** The pose t seconds into move m, looping. Keys may also carry roll (the pelvis turned onto its side), twist (the trunk turned over the pelvis), air (m off the floor) and move ([sideways, forward] m), degrees and metres at this body's scale. */
+/** Each held hand or foot's targets in both keys, weighted by how far from one to the other the moment is. */
+function holdAt(A, B, f) {
+  if (!A && !B) return undefined;
+  const out = {};
+  for (const [h, w] of [[A, 1 - f], [B, f]]) for (const [end, t] of Object.entries(h ?? {})) (out[end] ??= []).push([t, w]);
+  return out;
+}
+/** The pose t seconds into move m, looping. Keys may also carry roll (the pelvis turned onto its side), twist (the trunk turned over the pelvis), air (m off the floor), move ([sideways, forward] m) and hold (hands and feet on the body or the floor: rig.js holdTarget), degrees and metres at this body's scale. */
 export function moveAt(m, t) {
   const total = m.cycle.reduce((s, [, d]) => s + d, 0);
   let u = ((t % total) + total) % total;
@@ -195,14 +239,23 @@ export function moveAt(m, t) {
     air: mix(A.air, B.air, f),
     move: (A.move || B.move) && mixAll(A.move ?? [0, 0], B.move ?? [0, 0], f),
     hands: f < 0.5 ? A.hands : B.hands,
+    plant: A.plant ?? B.plant, // the foot a body on its hands rests on while the other moves (rig.js onFloor)
+    palms: A.palms ?? B.palms, // 'down': free hands flat on what they press on (rig.js palmDown)
     grip: mixAll(A.grip, B.grip, f),
+    plumb: (A.plumb || B.plumb) && mix(A.plumb ?? 0, B.plumb ?? 0, f), // how far a bar's grip stands straight over the shoulders instead of out from the chest (rig.js hold)
+    hold: holdAt(A.hold, B.hold, f),
     width: m.width,
+    shelf: m.shelf, // a bar lying on the upper back (rig.js hold)
     floor: m.floor,
     feet: A.feet && B.feet && { L: mixAll(A.feet.L, B.feet.L, f), R: mixAll(A.feet.R, B.feet.R, f) },
     drop: A.drop === undefined ? undefined : mix(A.drop, B.drop, f),
     ground: m.ground,
     over: m.over,
     load: m.load,
+    held: m.held, // what each hand holds ({ L: 'bar' | 'bell' | 'kb' | 'handle' | 'mid' | 'ball' | 'strap' }), how (grasp) and whether a bar is pressed (stack): rig.js grasp
+    grasp: m.grasp,
+    stack: m.stack,
+    behind: m.behind, // a bar held behind the body (rig.js clearGear)
     bones: Object.fromEntries(Object.keys(A.bones).map((n) => [n, mixDir(A.bones[n], B.bones[n] ?? A.bones[n], f)])),
   };
 }

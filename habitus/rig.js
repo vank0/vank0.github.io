@@ -57,7 +57,7 @@ const _s = new Q();
 export function makeRig(mesh, n) {
   const bones = BONES.map(([name]) => Object.assign(new THREE.Bone(), { name }));
   BONES.forEach(([, parent], i) => (parent ? bones[BI[parent]] : mesh).add(bones[i]));
-  return { mesh, bones, skeleton: new THREE.Skeleton(bones), rest: BONES.map(() => new V3()), tail: BONES.map(() => new V3()), lim: [], fingers: {}, soles: {}, scale: 1, posed: new Float32Array(n * 3) };
+  return { mesh, bones, skeleton: new THREE.Skeleton(bones), rest: BONES.map(() => new V3()), tail: BONES.map(() => new V3()), lim: [], fingers: {}, palm: {}, soles: {}, scale: 1, posed: new Float32Array(n * 3) };
 }
 
 /** New body shape: bones to its joints (metres, body space), limits and volumes from its proportions, rest pose, rebind. */
@@ -136,8 +136,9 @@ function setLimits(rig, at) {
     hinge(b('forearm'), new V3().crossVectors(dir(b('upperarm')), dir(b('forearm'))).normalize(), dir(b('upperarm')), -5, 150, tw(-40, 40));
     const radial = at(b('index0')).sub(at(b('pinky0'))).normalize();
     const palm = new V3().crossVectors(dir(b('hand')), radial).multiplyScalar(m).normalize();
+    rig.palm[s] = { d: dir(b('hand')), r: radial.clone().addScaledVector(dir(b('hand')), -radial.dot(dir(b('hand')))).normalize() }; // the hand's frame at rest, for palmTo
     // Wrist from in line with the forearm: palmar flexion, toward the thumb, back, toward the little finger.
-    cone(b('hand'), dir(b('forearm')), palm, radial, [75, 45, 20, 40, 65, 45, 30, 55], tw(-40, 40)); // its turn: the other half of pronation
+    cone(b('hand'), dir(b('forearm')), palm, radial, [75, 45, 20, 50, 70, 55, 30, 55], tw(-40, 40)); // its turn: the other half of pronation; back to 70° (AAOS active extension), wider back-out/back-in for a palm flat on the floor. ponytail: 85° (passive, a palm under body weight) let a drag in tools/check.mjs settle a heavy body's thigh 8 cm into its belly
     const wrist = at(b('wrist'));
     for (const f of FINGERS) {
       const [b1, b2, b3] = [1, 2, 3].map((p) => b(`${f}${p}`));
@@ -156,10 +157,12 @@ function setLimits(rig, at) {
       rig.fingers[b(f)] = { b: [BI[b1], BI[b2], BI[b3]], ratio: thumb ? 1.1 : 2 / 3, base, flexAxis, spreadAxis };
     }
     // Hip from the leg hanging down, same headings as the shoulder.
-    cone(b('thigh'), DOWN, Z, OUT, [125, 110, 45, 35, 25, 20, 25, 90], tw(-45, 40));
+    cone(b('thigh'), DOWN, Z, OUT, [125, 110, 45, 35, 25, 20, 25, 105], tw(-100, 40)); // outward turn to 100°: a supple flexed hip's passive range, as the front leg of 90/90 or pigeon takes it (the shin flat across)
     hinge(b('shin'), new V3().crossVectors(dir(b('shin')), BACK).normalize(), dir(b('thigh')), -3, 145);
     // Ankle: toes up (dorsiflexion), out, down (plantarflexion), in; twist is inversion/eversion.
-    cone(b('foot'), dir(b('foot')), Y, OUT, [30, 25, 15, 25, 50, 35, 20, 25], tw(-30, 15));
+    // Dorsiflexion to 40°, as a loaded ankle with the knee bent takes it (weight-bearing lunge norms ~35-45°; 30° is the unloaded
+    // textbook figure): short of it the heels come up at the bottom of a squat.
+    cone(b('foot'), dir(b('foot')), Y, OUT, [40, 25, 15, 25, 50, 35, 20, 25], tw(-30, 15));
     // The sole as four ground points in the foot's frame: heel and toe tip, each with its width.
     const ank = at(b('ankle'));
     const toe = at(b('toes'));
@@ -301,6 +304,22 @@ function aimChain(rig, U, L, u, f) {
   aim(rig, L, rig.bones[L].getWorldPosition(new V3()).add(f)); // the hinge keeps only what it can bend
 }
 
+/** Arm s's wrist to world point W with the elbow toward world direction pole, as far as the shoulder lets it: the two-bone answer in closed form, for a reach the nearest turn from the pose so far takes the wrong way round. */
+function reachPole(rig, s, W, pole) {
+  const U = BI[`upperarm.${s}`];
+  const L = BI[`forearm.${s}`];
+  const S = rig.bones[U].getWorldPosition(new V3());
+  const E = rig.bones[L].getWorldPosition(new V3());
+  const a = S.distanceTo(E);
+  const b = E.distanceTo(jointWorld(rig, JI[`wrist.${s}`], new V3()));
+  const t = W.clone().sub(S);
+  const d = clamp(t.length(), Math.abs(a - b) + 1e-4, a + b - 1e-4);
+  t.normalize();
+  const m = pole.clone().addScaledVector(t, -pole.dot(t)).normalize();
+  const ca = clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1);
+  const u = t.clone().multiplyScalar(ca).addScaledVector(m, Math.sqrt(1 - ca * ca));
+  aimChain(rig, U, L, u, t.clone().multiplyScalar(d).addScaledVector(u, -a));
+}
 
 /** Two-bone IK: the hinge (elbow, knee) bends just enough for the reach, then the upper bone turns the end onto the target. */
 function reach(rig, U, L, T) {
@@ -356,6 +375,8 @@ const HANDS = {
   open: { thumb: [-12, 8, 0], index: [0, 6, 0], middle: [0, 0, 0], ring: [0, -5, 0], pinky: [0, -10, 0] },
   relaxed: { thumb: [6, 4, 14], index: [18, 0, 22], middle: [24, 0, 30], ring: [30, 0, 36], pinky: [36, 0, 42] },
   fist: { thumb: [30, 12, 45], index: [85, 0, 100], middle: [88, 0, 100], ring: [88, 0, 100], pinky: [86, 0, 100] },
+  // Round a bar or handle about 3 cm thick: the fingers wrap it, the thumb closes over them from the other side.
+  grip: { thumb: [38, 18, 40], index: [52, 0, 78], middle: [56, 0, 80], ring: [58, 0, 82], pinky: [62, 0, 84] },
 };
 function shapeHand(rig, s, shape) {
   const H = typeof shape === 'string' ? HANDS[shape] : shape;
@@ -604,7 +625,8 @@ export function setHand(rig, s, shape) {
  * with the arm, about a quarter as much, up to 30° (Inman 1944, Ludewig 2009).
  * The upper arm keeps its direction; below 30° a shrug set by hand stays.
  */
-function rhythm(rig, s) {
+function rhythm(rig, s, w = 1) {
+  if (w <= 0) return;
   const ci = BI[`clavicle.${s}`];
   const ui = BI[`upperarm.${s}`];
   rig.mesh.updateMatrixWorld(true);
@@ -612,8 +634,10 @@ function rhythm(rig, s) {
   const down = DOWN.clone().applyQuaternion(rig.bones[BI.chest].getWorldQuaternion(_q));
   const e = Math.acos(clamp(rig.tail[ui].clone().normalize().applyQuaternion(keep).dot(down), -1, 1));
   if (e < 30 * RAD) return;
+  const was = rig.bones[ci].quaternion.clone();
   rig.bones[ci].quaternion.setFromAxisAngle(Z, (s === 'L' ? 1 : -1) * Math.min(30 * RAD, (e - 30 * RAD) / 4));
   limit(rig, ci);
+  if (w < 1) rig.bones[ci].quaternion.slerpQuaternions(was, rig.bones[ci].quaternion.clone(), w); // as much as the reach it goes with
   rig.bones[ci].updateMatrixWorld(true);
   setWorldQuat(rig, ui, keep);
 }
@@ -820,7 +844,13 @@ function aimAll(rig, want, mq) {
     const [base, s] = n.split('.');
     if (HINGED[base] && want[`${HINGED[base]}.${s}`]) continue; // set with its upper bone
     const child = Object.keys(HINGED).find((c) => HINGED[c] === base);
-    if (child && want[`${child}.${s}`]) aimChain(rig, i, BI[`${child}.${s}`], w, want[`${child}.${s}`]);
+    if (child && want[`${child}.${s}`]) {
+      // Toes turned out turn the whole leg out from the hip, the knee over the toes: the ankle turns them only 15°, and a foot
+      // asked for more tips onto its toes (a near-straight leg keeps this twist; a bent one turns to its bend's plane).
+      const out = base === 'thigh' && typeof want[`foot.${s}`] === 'number' ? want[`foot.${s}`] : 0;
+      if (out) setWorldQuat(rig, i, mq.clone().multiply(_q.setFromAxisAngle(Y, out * RAD)));
+      aimChain(rig, i, BI[`${child}.${s}`], w, want[`${child}.${s}`]);
+    }
     else aim(rig, i, rig.bones[i].getWorldPosition(new V3()).add(w));
   }
 }
@@ -865,7 +895,8 @@ export function applyPose(rig, name) {
  * else lies or hangs as it is posed (the caller sets it down: settle).
  * roll lays the pelvis on its side (degrees, 90 on the right side), twist
  * turns the chest over the pelvis (degrees, toward the body's left; the lower
- * back takes a quarter, up to its 10°), move shifts the pelvis ([x, z], m).
+ * back takes a quarter, up to its 10°), move shifts the pelvis ([x, z], m), hold puts
+ * hands and feet on the body or the floor (holdOn).
  */
 export function perform(rig, p) {
   toRest(rig);
@@ -878,9 +909,10 @@ export function perform(rig, p) {
   rig.mesh.updateMatrixWorld(true);
   const mq = rig.mesh.getWorldQuaternion(new Q());
   aimAll(rig, directions(Object.entries(p.bones), mq), mq);
-  for (const s of SIDES) shapeHand(rig, s, p.hands);
+  rig.stack = p.stack && p.held ? { L: ['bar', 'bell'].includes(p.held.L), R: ['bar', 'bell'].includes(p.held.R) } : null;
+  for (const s of SIDES) shapeHand(rig, s, HANDLE[p.held?.[s]] ? 'grip' : p.hands);
   if (p.feet) stance(rig, p);
-  if (p.floor) onFloor(rig, p.floor);
+  if (p.floor) onFloor(rig, p.floor, p.plant);
   if (p.grip) hold(rig, p);
   pushArms(rig);
   limitAll(rig);
@@ -897,25 +929,431 @@ export function perform(rig, p) {
     hips.position.z += p.move[1] * rig.scale;
     hips.updateMatrixWorld(true);
   }
+  if (p.hold) {
+    holdOn(rig, p.hold);
+    for (const s of SIDES) if (p.hold[`hand.${s}`]) rhythm(rig, s, p.hold[`hand.${s}`].reduce((a, [, f]) => a + Math.max(0, f), 0));
+    holdOn(rig, p.hold); // the shoulders rose with the arms: reach again
+  }
+  if (p.held) {
+    if (p.grip) hold(rig, p);
+    else grasp(rig, p);
+    clearGear(rig, p);
+    const bar = p.held.L === 'bar' && p.held.R === 'bar' ? barAxis(rig) : null;
+    for (const s of SIDES) if (HANDLE[p.held[s]]) wrapFingers(rig, s, HANDLE[p.held[s]] * rig.scale, p.held[s] === 'bar' ? bar : null);
+  }
+  floorPalms(rig, p);
+  if (p.palms === 'down') for (const s of SIDES) if (!p.held?.[s]) palmDown(rig, s); // on a bench's edge, a box: flat on what they press on
 }
-const gripWorld = (rig, s, out) => jointWorld(rig, JI[`middle0.${s}`], out).lerp(jointWorld(rig, JI[`middle1.${s}`], _w), 0.5);
-/** Where a hand holds a bar or dumbbell, body space: inside the fist, between the knuckle and the next joint. */
+/** Hand s's frame now, world: d wrist to knuckles, n out of the palm. */
+function palmOf(rig, s, d, n) {
+  const w = jointWorld(rig, JI[`wrist.${s}`], _a);
+  d.copy(jointWorld(rig, JI[`middle0.${s}`], _b)).sub(w).normalize();
+  const r = jointWorld(rig, JI[`index0.${s}`], _c).sub(jointWorld(rig, JI[`pinky0.${s}`], _o));
+  r.addScaledVector(d, -r.dot(d)).normalize();
+  return n.crossVectors(d, r).multiplyScalar(s === 'L' ? 1 : -1).normalize();
+}
+/**
+ * Where a hand holds what it holds, world: in a closed hand round the bar or
+ * handle, in front of the fingers' first bones; a bar pressed (rig.stack) sits
+ * low in the palm instead, over the forearm, the wrist bent a little back.
+ */
+function gripWorld(rig, s, out) {
+  const k = rig.scale;
+  const d = new V3();
+  const n = palmOf(rig, s, d, new V3());
+  // Pressed: in the palm, below the fingers, so they still close over it; with the wrist bent back STACK it lies on the forearm's line.
+  if (rig.stack?.[s]) return jointWorld(rig, JI[`wrist.${s}`], out).addScaledVector(d, 0.075 * k).addScaledVector(n, 0.026 * k);
+  return jointWorld(rig, JI[`middle0.${s}`], out).addScaledVector(d, 0.01 * k).addScaledVector(n, 0.026 * k); // across the base of the fingers, on the palm's skin
+}
+// The radius of what a hand closes round, m: a bar (28-29 mm), a dumbbell's, a kettlebell's or a cable's handle.
+const HANDLE = { bar: 0.0145, bell: 0.016, kb: 0.018, handle: 0.016 };
+/**
+ * Hand s's four fingers closed round the handle it holds, which runs across
+ * the palm through its grip: each joint, knuckle first, bends until its bone
+ * meets the handle (or its own limit). So the fingers wrap a bar in the
+ * fingers as one low in the palm.
+ */
+function wrapFingers(rig, s, r, axis) {
+  const G = gripWorld(rig, s, new V3());
+  const u = axis ?? jointWorld(rig, JI[`index0.${s}`], new V3()).sub(jointWorld(rig, JI[`pinky0.${s}`], new V3())).normalize();
+  const touch = r + 0.009 * rig.scale; // a bone's axis stays half a finger's thickness off the surface
+  const gap = (f, j) => { // bone j of finger f to the handle's axis, m
+    const P = jointWorld(rig, JI[`${f}${j - 1}.${s}`], new V3()).sub(G);
+    const D = jointWorld(rig, JI[`${f}${j}.${s}`], new V3()).sub(G).sub(P);
+    P.addScaledVector(u, -P.dot(u));
+    D.addScaledVector(u, -D.dot(u));
+    return P.addScaledVector(D, clamp(-P.dot(D) / (D.lengthSq() || 1), 0, 1)).length();
+  };
+  const end = (f, j) => { // joint j of finger f to the handle's axis, m
+    const P = jointWorld(rig, JI[`${f}${j}.${s}`], new V3()).sub(G);
+    return P.addScaledVector(u, -P.dot(u)).length();
+  };
+  for (const f of ['index', 'middle', 'ring', 'pinky']) {
+    const F = rig.fingers[`${f}.${s}`];
+    const [b1, b2, b3] = F.b;
+    const ang = [0, 0, 0];
+    const set = () => {
+      rig.bones[b1].quaternion.setFromAxisAngle(F.flexAxis, ang[0] - F.base);
+      rig.bones[b2].quaternion.setFromAxisAngle(rig.lim[b2].k, ang[1] - rig.lim[b2].a0);
+      rig.bones[b3].quaternion.setFromAxisAngle(rig.lim[b3].k, ang[2] - rig.lim[b3].a0);
+      for (const i of F.b) limit(rig, i);
+      rig.bones[b1].updateMatrixWorld(true);
+    };
+    for (const [j, top] of [90, 105, 85].entries()) {
+      // A bone that starts on the handle (the one before it crosses it: a hand turned across the bar) rolls on round it, its end down onto it.
+      const on = j > 0 && end(f, j) <= touch;
+      for (let a = 0; a <= top; a += 5) {
+        ang[j] = a * RAD;
+        set();
+        if ((on ? end(f, j + 1) : gap(f, j + 1)) <= touch) break;
+      }
+    }
+  }
+}
+/** Where a hand holds a bar or dumbbell, body space. */
 export const grip = (rig, s, out) => rig.mesh.worldToLocal(gripWorld(rig, s, out));
-/** Both hands onto a bar: its centre p.grip from the shoulders in the trunk's frame, the hands p.width either side. */
+/**
+ * Hand s turned so it points along d (wrist to knuckles) with its palm facing
+ * n, world directions. The turn about the forearm is pronation: the forearm
+ * takes half of it, as far as it turns, the hand the rest. free: past the
+ * wrist's own range, as a palm pressed flat under the body's weight bends back.
+ */
+function palmTo(rig, s, d, n, free, turned) {
+  const i = BI[`hand.${s}`];
+  const fi = BI[`forearm.${s}`];
+  const dd = d.clone().normalize();
+  const nn = n.clone().addScaledVector(dd, -n.dot(dd));
+  if (nn.lengthSq() < 1e-4) return;
+  nn.normalize();
+  const r = s === 'L' ? new V3().crossVectors(nn, dd) : new V3().crossVectors(dd, nn); // toward the index finger
+  const mq = rig.mesh.getWorldQuaternion(new Q());
+  const H = rig.palm[s];
+  const want = triad(H.d.clone().applyQuaternion(mq), H.r.clone().applyQuaternion(mq), dd, r, new Q()).multiply(mq);
+  const b = rig.bones[i];
+  const put = () => {
+    b.parent.updateMatrixWorld(true);
+    b.quaternion.copy(b.parent.getWorldQuaternion(new Q()).invert().multiply(want));
+  };
+  put();
+  const L = rig.lim[i];
+  const F = rig.lim[fi];
+  const q = b.quaternion;
+  const ht = twistOf(new Q().setFromUnitVectors(L.r, L.r.clone().applyQuaternion(q)).invert().multiply(q), L.r);
+  const fq = rig.bones[fi].quaternion;
+  const th = hingeOf(F, fq);
+  const ft = twistOf(new Q().setFromAxisAngle(F.k, th).invert().multiply(fq), F.r);
+  const tot = ft + ht;
+  const sh = jointWorld(rig, JI[`shoulder.${s}`], new V3());
+  const el = jointWorld(rig, JI[`elbow.${s}`], new V3());
+  const wr = jointWorld(rig, JI[`wrist.${s}`], new V3());
+  const [lo, hi] = [F.tw[0] + L.tw[0], F.tw[1] + L.tw[1]];
+  // More turn than three quarters of what the forearm has, on a straight arm (a chin-up's hang): the shoulder turns the arm the
+  // rest, the wrist stays put. Eased in as the elbow straightens (25° to 15° bent), so a raise passing that point does not jump.
+  // ponytail: stateless, so a turn asked for across ±180° still flips (kettlebell windmill, 12 cm); tracking the last frame's turn would end it.
+  const extra = turned || free ? 0 : (tot - clamp(tot, lo * 0.75, hi * 0.75)) * ease(25 * RAD, 15 * RAD, el.clone().sub(sh).angleTo(wr.clone().sub(el))); // a palm on the floor turns past its range instead
+  if (Math.abs(extra) > 1e-3) {
+    const ua = rig.bones[BI[`upperarm.${s}`]];
+    const w = ua.getWorldQuaternion(new Q());
+    ua.quaternion.copy(ua.parent.getWorldQuaternion(new Q()).invert().multiply(new Q().setFromAxisAngle(wr.sub(sh).normalize(), extra)).multiply(w));
+    limit(rig, BI[`upperarm.${s}`]);
+    ua.updateMatrixWorld(true);
+    return palmTo(rig, s, d, n, free, true);
+  }
+  fq.setFromAxisAngle(F.k, th).multiply(new Q().setFromAxisAngle(F.r, clamp(tot / 2, F.tw[0], F.tw[1])));
+  rig.bones[fi].updateMatrixWorld(true);
+  put();
+  if (!free) limit(rig, i);
+  b.updateMatrixWorld(true);
+}
+const STACK = 25 * RAD; // a pressed bar's wrist: bent back this much, the bar over the forearm (NSCA: wrists stacked, never curled forward under the bar)
+/**
+ * How a holding hand faces, world: type 'over' (pronated: palms toward the
+ * body, or down, or forward overhead), 'under' (supinated: the other way),
+ * 'neutral' (palms facing each other, thumbs up or forward). axis: a bar's line
+ * from the left hand toward the right; without one, a handle of its own.
+ */
+function graspDir(rig, s, type, axis, stack) {
+  const m = s === 'L' ? 1 : -1;
+  const fa = jointWorld(rig, JI[`wrist.${s}`], new V3()).sub(jointWorld(rig, JI[`elbow.${s}`], new V3())).normalize();
+  let d;
+  let n;
+  if (axis && type !== 'neutral') {
+    const out = axis.clone().multiplyScalar(-m); // along the bar, away from the other hand
+    const a = type === 'under' ? out.negate() : out; // index to little finger
+    d = fa.clone().addScaledVector(a, -0.5 * fa.dot(a)); // the hand takes half the forearm's slant to the bar, the bar crosses the palm aslant by the rest
+    if (d.lengthSq() < 1e-4) return null;
+    d.normalize();
+    n = s === 'L' ? new V3().crossVectors(a, d) : new V3().crossVectors(d, a);
+  } else {
+    d = fa;
+    const mq = rig.mesh.getWorldQuaternion(new Q());
+    const inward = new V3(-m, 0, 0).applyQuaternion(rig.bones[BI.chest].getWorldQuaternion(new Q())); // toward the body's middle as the chest faces: a windmill's overhead hand turns with the trunk under it
+    n = inward.addScaledVector(d, -inward.dot(d));
+    // The forearm out sideways: palm down is neutral's nearest. Blended in as the forearm comes round, not switched to.
+    const down = DOWN.clone().applyQuaternion(mq);
+    n.addScaledVector(down.addScaledVector(d, -down.dot(d)), 1 - ease(0.03, 0.2, n.lengthSq()));
+    n.normalize();
+    if (type === 'over' || type === 'under') n = new V3().crossVectors(d, n).multiplyScalar(m * (type === 'over' ? 1 : -1)).normalize();
+  }
+  if (stack) {
+    const d2 = d.clone().multiplyScalar(Math.cos(STACK)).addScaledVector(n, -Math.sin(STACK));
+    n = n.clone().multiplyScalar(Math.cos(STACK)).addScaledVector(d, Math.sin(STACK));
+    d = d2;
+  }
+  return { d, n };
+}
+const graspOf = (p, s) => (typeof p.grasp === 'object' ? p.grasp?.[s] : p.grasp === 'mixed' ? (s === 'L' ? 'over' : 'under') : p.grasp);
+/**
+ * A bar's line from the left hand toward the right, world. Hands closer than a
+ * palm's width (a rope's two ends, one handle in both hands) blend to the line
+ * across the chest: their own line turns every way as they shift.
+ */
+function barAxis(rig) {
+  const v = gripWorld(rig, 'R', new V3()).sub(gripWorld(rig, 'L', new V3()));
+  const across = new V3(-1, 0, 0).applyQuaternion(rig.bones[BI.chest].getWorldQuaternion(new Q()));
+  const w = ease(0.05 * rig.scale, 0.15 * rig.scale, v.length());
+  const a = v.normalize().multiplyScalar(w).addScaledVector(across, 1 - w);
+  return a.lengthSq() > 1e-6 ? a.normalize() : across;
+}
+/** Each holding hand turned the way it holds (p.grasp); a bar's two hands kept on its line. */
+function grasp(rig, p) {
+  const bar = p.held?.L === 'bar' && p.held?.R === 'bar';
+  const axis = bar ? barAxis(rig) : null;
+  for (const s of SIDES) {
+    const what = p.held?.[s];
+    if (!what || what === 'mid' || what === 'ball' || what === 'strap' || graspOf(p, s) === 'none') continue;
+    const g = graspDir(rig, s, graspOf(p, s) ?? (bar ? 'over' : 'neutral'), axis, rig.stack?.[s]);
+    if (g) palmTo(rig, s, g.d, g.n);
+  }
+}
+/** Both hands onto a bar: its centre p.grip from the shoulders in the trunk's frame, the hands p.width either side, each turned the way it holds. */
 function hold(rig, p) {
   rig.mesh.updateMatrixWorld(true);
   const k = rig.scale;
   const cq = rig.bones[BI.chest].getWorldQuaternion(new Q());
   const c = jointWorld(rig, JI['shoulder.L'], new V3()).add(jointWorld(rig, JI['shoulder.R'], new V3())).multiplyScalar(0.5);
-  c.add(new V3(0, p.grip[0] * k, p.grip[1] * k).applyQuaternion(cq));
+  const g = new V3(0, p.grip[0] * k, p.grip[1] * k).applyQuaternion(cq);
+  if (p.plumb) g.lerp(new V3(0, 1, 0).applyQuaternion(rig.mesh.getWorldQuaternion(new Q())).multiplyScalar(g.length()), p.plumb); // pressed straight up over the shoulders, whatever the bench's slope or the back's arch
+  c.add(g);
+  const onBar = p.shelf && p.grip[1] < 0; // a bar across the shoulders lies on them
+  if (onBar) c.addScaledVector(new V3(0, 0, -1).applyQuaternion(cq), onBack(rig, c, cq, p.width * k));
+  const T = Object.fromEntries(SIDES.map((s) => [s, c.clone().add(new V3((s === 'L' ? 1 : -1) * p.width * k, 0, 0).applyQuaternion(cq))]));
+  const axis = T.R.clone().sub(T.L).normalize();
   for (const s of SIDES) {
-    const T = c.clone().add(new V3((s === 'L' ? 1 : -1) * p.width * k, 0, 0).applyQuaternion(cq));
-    for (let it = 0; it < 3; it++) { // the wrist goes where the fist misses the bar by, the knuckles turn toward it
-      const miss = T.clone().sub(gripWorld(rig, s, new V3()));
-      reach(rig, BI[`upperarm.${s}`], BI[`forearm.${s}`], jointWorld(rig, JI[`wrist.${s}`], new V3()).add(miss));
-      aim(rig, BI[`hand.${s}`], T);
+    // A bar on the back takes the shoulder's outward turn past its everyday 90° (athletes reach 110°): short of it the
+    // elbows swing in behind the back, the forearms lie along the bar and the hand across it.
+    const lim = rig.lim[BI[`upperarm.${s}`]];
+    const tw = lim.tw;
+    if (onBar) lim.tw = s === 'L' ? [tw[0] - 20 * RAD, tw[1]] : [tw[0], tw[1] + 20 * RAD];
+    // How the hand faces, recomputed from the forearm each pass but half kept from the pass before: a turn the hand cannot
+    // make moves the wrist, which changes the turn wanted, and without the half kept the hand swings between two answers.
+    let g = null;
+    const face = () => {
+      if (graspOf(p, s) === 'none') return; // held as the pose puts the hand
+      const f = graspDir(rig, s, graspOf(p, s) ?? 'over', axis, rig.stack?.[s]);
+      if (f && g && g.d.clone().add(f.d).lengthSq() > 0.5 && g.n.clone().add(f.n).lengthSq() > 0.5) { f.d.add(g.d).normalize(); f.n.add(g.n).normalize(); }
+      g = f ?? g;
+      if (g) palmTo(rig, s, g.d, g.n);
+    };
+    for (let it = 0; it < 3; it++) { // the hand turned the way it holds, the wrist where the hold misses the bar by
+      face();
+      const miss = T[s].clone().sub(gripWorld(rig, s, new V3()));
+      const W = jointWorld(rig, JI[`wrist.${s}`], new V3()).add(miss);
+      if (onBar) reachPole(rig, s, W, new V3(s === 'L' ? 0.6 : -0.6, -1, -0.2).applyQuaternion(cq)); // the elbows down under the bar: the nearest turn from the pose so far swings them in and up against the shoulder's stops
+      else reach(rig, BI[`upperarm.${s}`], BI[`forearm.${s}`], W);
+    }
+    face();
+    lim.tw = tw;
+  }
+}
+/**
+ * How far back of world point c a bar across the chest at c's height goes to lie on the body, m (negative: forward):
+ * on the skin of the upper back, neck, head, collarbones and upper arms between the hands (half each side), skinned
+ * from the pose so far. Not the bone volumes: the collarbones own the trapezius and have none, and arms raised and
+ * drawn back pull the skin there back over the bar. 0 when no skin is level with it.
+ */
+function onBack(rig, c, cq, half) {
+  const { pos, idx, wt } = rig.skin;
+  if (!rig.backV) {
+    const y = rig.rest[BI['upperarm.L']].y;
+    const v = [];
+    for (let i = 0; i < pos.length / 3; i++) {
+      let k = i * 4;
+      for (let j = k + 1; j < i * 4 + 4; j++) if (wt[j] > wt[k]) k = j;
+      const n = BONES[idx[k]][0];
+      const h = pos[i * 3 + 1] - y;
+      if (/^(clavicle|upperarm)/.test(n) || (/^(chest|neck|head)$/.test(n) && h > -0.15 * rig.scale && h < 0.2 * rig.scale)) v.push(i);
+    }
+    rig.backV = Int32Array.from(v);
+  }
+  rig.mesh.updateMatrixWorld(true);
+  rig.bones.forEach((b, i) => M[i].multiplyMatrices(b.matrixWorld, _tm.makeTranslation(-rig.rest[i].x, -rig.rest[i].y, -rig.rest[i].z)));
+  const across = new V3(1, 0, 0).applyQuaternion(cq);
+  const up = new V3(0, 1, 0).applyQuaternion(cq);
+  const back = new V3(0, 0, -1).applyQuaternion(cq);
+  const R = (GEAR.bar + 0.006) * rig.scale; // the bar's radius, and the skin's mesh about as coarse
+  const q = new V3();
+  let s = -Infinity;
+  for (const v of rig.backV) {
+    const x = pos[v * 3];
+    const y = pos[v * 3 + 1];
+    const z = pos[v * 3 + 2];
+    q.set(0, 0, 0);
+    for (let k = v * 4; k < v * 4 + 4; k++) {
+      if (!wt[k]) continue;
+      const e = M[idx[k]].elements;
+      q.x += wt[k] * (e[0] * x + e[4] * y + e[8] * z + e[12]);
+      q.y += wt[k] * (e[1] * x + e[5] * y + e[9] * z + e[13]);
+      q.z += wt[k] * (e[2] * x + e[6] * y + e[10] * z + e[14]);
+    }
+    q.multiplyScalar(1 / 255).sub(c);
+    const h = q.dot(up);
+    if (Math.abs(h) < R && Math.abs(q.dot(across)) < half) s = Math.max(s, q.dot(back) + Math.sqrt(R * R - h * h));
+  }
+  return Number.isFinite(s) ? s : 0;
+}
+/**
+ * How deep world point P is inside the body's parts (0 trunk and head, 3 and 4
+ * the legs), metres, signed (negative: that far outside the nearest outline it
+ * is level with), and the way out there.
+ */
+function depthIn(rig, P, parts = [0, 3, 4]) {
+  let best = -Infinity;
+  let out = null;
+  let rad = 0;
+  for (const V of rig.vols) {
+    if (!parts.includes(V.part)) continue;
+    V.m.copy(rig.bones[V.i].matrixWorld).invert().premultiply(V.rot);
+    _o.copy(P).applyMatrix4(V.m);
+    const sl = Math.floor((_o.y - V.y0) / SLICE);
+    if (sl < 0 || sl >= V.n) continue;
+    const dx = _o.x - V.cx[sl];
+    const dz = _o.z - V.cz[sl];
+    const x = ((Math.atan2(dz, dx) / (2 * Math.PI)) * DIRS + DIRS) % DIRS;
+    const k = Math.floor(x);
+    const r = Math.hypot(dx, dz);
+    const R = V.R[sl * DIRS + k] * (k + 1 - x) + V.R[sl * DIRS + ((k + 1) % DIRS)] * (x - k);
+    if (!R) continue;
+    const d = R - r;
+    if (d > best) {
+      best = d;
+      rad = r;
+      out = (r > 1e-6 ? new V3(dx / r, 0, dz / r) : new V3(1, 0, 0)).applyQuaternion(V.back).applyQuaternion(rig.bones[V.i].getWorldQuaternion(new Q()));
     }
   }
+  return { d: best, n: out, r: rad };
+}
+const LEGS = [3, 4]; // body parts by number: 0 trunk and head, 1 and 2 the arms, 3 and 4 the legs
+// What a hand holds and how far it reaches round its grip, m: a bar's radius, a dumbbell's head (out to either side of the hand), a kettlebell's bell (under it).
+const GEAR = { bar: 0.014, bell: 0.055, kb: 0.085, handle: 0.02 };
+/**
+ * Held gear kept out of the legs: a hand whose bar, dumbbell or kettlebell
+ * went into a thigh or shin moves out by as much, both hands for a bar. The
+ * trunk is left alone: a bar rests on the back in a squat, on the chest at a
+ * bench press's bottom.
+ */
+function clearGear(rig, p) {
+  const k = rig.scale;
+  for (let it = 0; it < 4; it++) {
+    rig.mesh.updateMatrixWorld(true);
+    const push = { L: null, R: null };
+    const worse = (s, h, r) => { if (h.n && h.d + r > Math.max(TOL, push[s]?.d ?? 0)) push[s] = { d: h.d + r, n: h.n }; };
+    if (p.held?.L === 'bar' && p.held?.R === 'bar') {
+      // One way out for the whole bar: forward of the hips (a deadlift, a row), back for one held behind them (p.behind: a shrug
+      // behind the back). The nearest way out would flip from the front of a thigh to its back as the bar crosses its middle.
+      const A = gripWorld(rig, 'L', new V3());
+      const B = gripWorld(rig, 'R', new V3());
+      const u = new V3(0, 0, 1).applyQuaternion(rig.bones[0].getWorldQuaternion(new Q()));
+      if (p.behind) u.negate();
+      let x = 0;
+      for (let t = 0.1; t < 0.95; t += 0.05) {
+        const h = depthIn(rig, A.clone().lerp(B, t), LEGS);
+        if (!h.n || h.d + GEAR.bar <= TOL) continue;
+        const R = h.r + h.d + GEAR.bar; // the leg's radius there and the bar's
+        const c = h.n.dot(u);
+        const s = h.r * c;
+        // Out of that circle along u; behind the leg's middle that way is through the leg, so faded out there: the push never switches on whole.
+        x = Math.max(x, (-s + Math.sqrt(Math.max(0, R * R - h.r * h.r + s * s))) * ease(-0.3, 0.3, c));
+      }
+    if (x > TOL) push.L = push.R = { d: x, n: u };
+    }
+    for (const s of SIDES) {
+      const what = p.held?.[s];
+      if (what !== 'bell' && what !== 'kb') continue;
+      const g = gripWorld(rig, s, new V3());
+      if (what === 'kb') worse(s, depthIn(rig, g.addScaledVector(DOWN.clone().applyQuaternion(rig.mesh.getWorldQuaternion(new Q())), 0.11), LEGS), GEAR.kb);
+      else {
+        const a = jointWorld(rig, JI[`index0.${s}`], new V3()).sub(jointWorld(rig, JI[`pinky0.${s}`], new V3())).normalize();
+        for (const e of [1, -1]) worse(s, depthIn(rig, g.clone().addScaledVector(a, 0.12 * e), LEGS), GEAR.bell);
+      }
+    }
+    if (!push.L && !push.R) return;
+    for (const s of SIDES) {
+      const c = push[s];
+      if (!c) continue;
+      reach(rig, BI[`upperarm.${s}`], BI[`forearm.${s}`], jointWorld(rig, JI[`wrist.${s}`], new V3()).addScaledVector(c.n, c.d + 0.004 * k));
+    }
+    grasp(rig, p);
+  }
+}
+/** Hand s flat, palm down, its fingers on along the way it points (or the forearm, where it points straight down), past the wrist's own range as a palm under the body's weight. */
+function palmDown(rig, s) {
+  const mq = rig.mesh.getWorldQuaternion(new Q());
+  const down = DOWN.clone().applyQuaternion(mq);
+  const i = BI[`hand.${s}`];
+  const d = rig.tail[i].clone().applyQuaternion(rig.bones[i].getWorldQuaternion(new Q()));
+  d.addScaledVector(down, -d.dot(down));
+  if (d.lengthSq() < 0.04) {
+    d.copy(jointWorld(rig, JI[`wrist.${s}`], new V3()).sub(jointWorld(rig, JI[`elbow.${s}`], new V3())));
+    d.addScaledVector(down, -d.dot(down));
+  }
+  if (d.lengthSq() < 1e-4) d.set(0, 0, 1).applyQuaternion(mq);
+  palmTo(rig, s, d, down, true);
+}
+/**
+ * A free hand that rests by the floor lies flat on it: palm down, the fingers
+ * on along the way the hand points, the wrist the palm's height off the floor.
+ */
+function floorPalms(rig, p) {
+  if (p.palms === 'free') return; // hands that never meet a floor: a swimmer's, the body lifted off it
+  const k = rig.scale;
+  const wrist = (s) => rig.mesh.worldToLocal(jointWorld(rig, JI[`wrist.${s}`], new V3()));
+  // The floor: under the body, or under the hands where they are lower still (feet on a box, a handstand: the hands carry it).
+  let fl = floorUnder(rig);
+  for (const s of SIDES) if (!p.held?.[s]) fl = Math.min(fl, wrist(s).y - 0.03 * k);
+  for (const s of SIDES) {
+    if (p.held?.[s]) continue;
+    const palm = jointWorld(rig, JI[`wrist.${s}`], new V3()).lerp(jointWorld(rig, JI[`middle0.${s}`], new V3()), 0.5);
+    const head = jointWorld(rig, JI.neck, new V3()).lerp(jointWorld(rig, JI.top, new V3()), 0.5);
+    // How much of a floor palm it is: none from 18 cm up, on the body (behind the head, under the hips: it rests there).
+    // A weight, not a switch: a hand coming down eases flat, a crunch's hands lift off the floor without a jump.
+    const holds = Math.min(1, (p.hold?.[`hand.${s}`] ?? []).reduce((a, [, f]) => a + Math.max(0, f), 0)); // on its way to a hold (a knee, the head) it leaves the floor as it goes
+    const w = ease(0.18 * k, 0.12 * k, wrist(s).y - fl) * ease(0, -0.03 * k, depthIn(rig, palm).d) * ease(0.13 * k, 0.17 * k, palm.distanceTo(head)) * (1 - holds);
+    if (w <= 0) continue;
+    partly(rig, w, () => {
+      shapeHand(rig, s, 'open');
+      for (let it = 0; it < 2; it++) {
+        palmDown(rig, s);
+        const T = wrist(s);
+        T.y = fl + 0.03 * k;
+        reach(rig, BI[`upperarm.${s}`], BI[`forearm.${s}`], rig.mesh.localToWorld(T));
+      }
+      palmDown(rig, s);
+    });
+  }
+}
+/** 0 at a, 1 at b, smooth between (either way round). */
+const ease = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+/** Run fn, then keep only w of what it turned: every joint part-way from before to after. */
+function partly(rig, w, fn) {
+  if (w >= 1) return fn();
+  const was = rig.bones.map((b) => b.quaternion.clone());
+  fn();
+  for (let i = 0; i < rig.bones.length; i++) rig.bones[i].quaternion.slerpQuaternions(was[i], rig.bones[i].quaternion.clone(), w);
+  rig.mesh.updateMatrixWorld(true);
 }
 /** The ankles onto p.feet with the pelvis p.drop lower: the knees bend in the planes the bone directions gave them, the feet keep their turn. */
 function stance(rig, p) {
@@ -932,20 +1370,140 @@ function stance(rig, p) {
   }
 }
 /** Face down on hands and toes: the toes stay put, so the body pivots on them; the wrists go to f = [half width, forward of the toes, height of what they rest on] just off it. */
-function onFloor(rig, f) {
+function onFloor(rig, f, plant) {
   const k = rig.scale;
   const hips = rig.bones[0];
   const toes = () => SIDES.map((s) => rig.mesh.worldToLocal(jointWorld(rig, JI[`toes.${s}`], new V3())));
   rig.mesh.updateMatrixWorld(true);
-  const [a, b] = toes();
-  hips.position.z -= 0.9 * k + (a.z + b.z) / 2;
+  const pelvis = () => rig.mesh.worldToLocal(hips.getWorldPosition(new V3()));
+  // The foot the body rests on: the key's own (a mountain climber's back foot, not the knee it drives), or the straighter leg's.
+  const planted = () => (plant ? toes()[plant === 'L' ? 0 : 1] : toes().reduce((a, b) => (a.distanceTo(pelvis()) > b.distanceTo(pelvis()) ? a : b)));
+  hips.position.z -= 0.9 * k + planted().z;
   rig.mesh.updateMatrixWorld(true);
-  const floor = Math.min(...toes().map((t) => t.y));
+  const floor = planted().y;
   for (const s of SIDES) {
     const T = new V3((s === 'L' ? 1 : -1) * f[0] * k, floor + (0.035 + (f[2] || 0)) * k, (f[1] - 0.9) * k);
     reach(rig, BI[`upperarm.${s}`], BI[`forearm.${s}`], rig.mesh.localToWorld(T));
   }
 }
+// ---- hands and feet held onto the body or the floor ----
+const SIDE_DIR = { front: Z, back: BACK, left: X, right: new V3(-1, 0, 0), up: Y, down: DOWN };
+/**
+ * A point gap off the skin of bone i, f of the way from its head to its tail, on
+ * side `side` (a name or [x, y, z] in body space at rest, turning with the bone),
+ * world space: the bone's collider slice there, its radius that way.
+ */
+function skinAt(rig, i, f, side, gap, out) {
+  const axis = rig.tail[i].clone().normalize();
+  const d = (Array.isArray(side) ? new V3().fromArray(side) : SIDE_DIR[side].clone());
+  d.addScaledVector(axis, -d.dot(axis)).normalize(); // across the bone
+  const p = rig.tail[i].clone().multiplyScalar(f); // on the axis, from the bone's head, rest axes
+  const V = rig.vols.find((v) => v.i === i);
+  if (V) {
+    const q = V.back.clone().invert(); // into the slice frame: the bone along +y
+    const s = p.clone().applyQuaternion(q);
+    const e = d.clone().applyQuaternion(q);
+    const k = Math.round((Math.atan2(e.z, e.x) / (2 * Math.PI)) * DIRS + DIRS) % DIRS;
+    let n = clamp(Math.floor((s.y - V.y0) / SLICE), 0, V.n - 1);
+    for (let o = 1; !V.R[n * DIRS + k] && o < V.n; o++) n = clamp(n + (o % 2 ? o : -o), 0, V.n - 1); // a slice too thin to have a radius: the nearest that has one
+    const r = V.R[n * DIRS + k];
+    p.set(V.cx[n] + e.x * r, s.y, V.cz[n] + e.z * r).applyQuaternion(V.back);
+  }
+  return out.copy(p.addScaledVector(d, gap)).applyMatrix4(rig.bones[i].matrixWorld);
+}
+/** The floor under the body as it is posed, before settle(): the lowest skin of the trunk and legs (every 5th vertex), body space. */
+function floorUnder(rig) {
+  const { pos, idx, wt } = rig.skin;
+  if (!rig.low) {
+    const low = [];
+    for (let v = 0; v < pos.length / 3; v += 5) {
+      let k = v * 4;
+      for (let j = k + 1; j < v * 4 + 4; j++) if (wt[j] > wt[k]) k = j;
+      if (PART[idx[k]] !== 1 && PART[idx[k]] !== 2) low.push(v);
+    }
+    rig.low = Int32Array.from(low);
+  }
+  rig.mesh.updateMatrixWorld(true);
+  _inv.copy(rig.mesh.matrixWorld).invert();
+  rig.bones.forEach((b, i) => M[i].multiplyMatrices(_inv, b.matrixWorld).multiply(_tm.makeTranslation(-rig.rest[i].x, -rig.rest[i].y, -rig.rest[i].z)));
+  let lo = Infinity;
+  for (const v of rig.low) {
+    const x = pos[v * 3];
+    const y = pos[v * 3 + 1];
+    const z = pos[v * 3 + 2];
+    let oy = 0;
+    for (let k = v * 4; k < v * 4 + 4; k++) {
+      if (!wt[k]) continue;
+      const e = M[idx[k]].elements;
+      oy += wt[k] * (e[1] * x + e[5] * y + e[9] * z + e[13]);
+    }
+    if (oy < lo) lo = oy;
+  }
+  return lo / 255;
+}
+/**
+ * Where a held hand or foot goes, world space: ['floor', joint, dx, dz] the floor
+ * beside a joint (m), ['@joint', dx, dy, dz] by a joint, [bone, f, side, gap] on
+ * the skin (skinAt). A hand's grip (or, on the floor, its wrist) or a foot's
+ * ankle comes to it, just off the surface.
+ */
+function holdTarget(rig, h, hand, floor, out) {
+  const k = rig.scale;
+  if (h[0] === 'floor' || h[0][0] === '@') {
+    const flo = h[0] === 'floor';
+    const [dx = 0, dy = 0, dz = 0] = flo ? [h[2], 0, h[3]] : h.slice(1);
+    const P = rig.mesh.worldToLocal(jointWorld(rig, JI[flo ? h[1] : h[0].slice(1)], out)).add(new V3(dx, dy, dz).multiplyScalar(k));
+    if (flo) P.y = floor() + 0.03 * k;
+    return rig.mesh.localToWorld(P);
+  }
+  const [bone, f, side, gap = 0] = h;
+  return skinAt(rig, BI[bone], f, side, ((hand ? 0.015 : 0.045) + gap) * k, out);
+}
+const ENDS = ['foot.L', 'foot.R', 'hand.L', 'hand.R']; // feet first: a hand may hold the leg a foot rests on
+/** Hands and feet onto what they hold (p.hold: end → [[target, weight], …]); short of weight 1 they stay that much where the bone directions put them. */
+function holdOn(rig, hold) {
+  let floor;
+  const under = () => (floor ??= floorUnder(rig));
+  for (const end of ENDS) {
+    const specs = hold[end];
+    if (!specs?.length) continue;
+    const [kind, s] = end.split('.');
+    const hand = kind === 'hand';
+    const flat = hand && specs.some(([h]) => h[0] === 'floor');
+    const j = JI[hand ? `wrist.${s}` : `ankle.${s}`];
+    // A hand on the body touches with its fingers' first bones: on the hand's own line, so aiming it at the target does not turn it (gripWorld, in front of the palm, is for gear).
+    const tip = (out) => (hand && !flat ? jointWorld(rig, JI[`middle0.${s}`], out).lerp(jointWorld(rig, JI[`middle1.${s}`], _w), 0.5) : jointWorld(rig, j, out));
+    rig.mesh.updateMatrixWorld(true);
+    const T = tip(new V3());
+    const sum = new V3();
+    let w = 0;
+    for (const [h, f] of specs) {
+      if (f <= 0) continue;
+      sum.addScaledVector(holdTarget(rig, h, hand, under, new V3()), f);
+      w += f;
+    }
+    if (!w) continue;
+    T.multiplyScalar(Math.max(0, 1 - w)).add(sum.divideScalar(Math.max(1, w)));
+    const [U, L] = hand ? [BI[`upperarm.${s}`], BI[`forearm.${s}`]] : [BI[`thigh.${s}`], BI[`shin.${s}`]];
+    for (let it = 0; it < (hand ? 3 : 1); it++) {
+      reach(rig, U, L, jointWorld(rig, j, new V3()).add(T.clone().sub(tip(new V3()))));
+      if (hand && !flat) { // the hand points at what it holds as much as it holds it: a hold setting off does not turn it at once
+        const hb = rig.bones[BI[`hand.${s}`]];
+        const was = hb.quaternion.clone();
+        aim(rig, BI[`hand.${s}`], T);
+        if (w < 1) { hb.quaternion.slerpQuaternions(was, hb.quaternion.clone(), w); hb.updateMatrixWorld(true); }
+      }
+    }
+    if (flat) { // the palm flat on the floor, the fingers on along the way the hand points
+      const i = BI[`hand.${s}`];
+      const d = rig.tail[i].clone().applyQuaternion(rig.bones[i].getWorldQuaternion(new Q()));
+      d.y = 0;
+      if (d.lengthSq() < 1e-6) d.set(0, 0, 1);
+      aim(rig, i, jointWorld(rig, j, new V3()).addScaledVector(d.normalize(), 0.1).add(new V3(0, -0.012, 0)));
+    }
+  }
+}
+
 /**
  * Poses the body from what a camera sees, all in body space: turn (body yaw),
  * trunk ({ x: shoulder line, y: hips to shoulders, or none to keep the rest
@@ -1085,13 +1643,19 @@ export function centerOfMass(rig) {
   return c.addScaledVector(g, rig.load).divideScalar(1 + rig.load);
 }
 /** Sole points touching the floor (body space x,z) as a convex polygon, and the feet they belong to. */
-export function soles(rig) {
+export function soles(rig, fade) {
   const pts = SIDES.map((s) => {
     const fb = rig.bones[BI[`foot.${s}`]];
     return rig.soles[s].map((p) => rig.mesh.worldToLocal(fb.localToWorld(p.clone())));
   });
   const floor = Math.min(...pts.flat().map((p) => p.y));
-  const down = pts.map((f) => f.filter((p) => p.y - floor < 0.025 * rig.scale));
+  // fade (for the balance as it moves the body): a heel coming up slides toward its toe as it rises (a toe toward its heel), so the
+  // support shrinks to the toes gradually, not at once, and a calf raise does not jump forward. The points are heel, heel, toe, toe;
+  // each partners the one two along. Whether a pose stands is judged on the whole feet.
+  const down = pts.map((f) => f.filter((p) => p.y - floor < 0.025 * rig.scale).map((p) => {
+    const q = f[(f.indexOf(p) + 2) % 4];
+    return fade && q.y < p.y ? p.clone().lerp(q, 1 - ease(0.025 * rig.scale, 0.015 * rig.scale, p.y - floor)) : p;
+  }));
   return { grounded: SIDES.filter((_, k) => down[k].length), poly: hull(down.flat().map((p) => [p.x, p.z])) };
 }
 function hull(P) {
@@ -1165,7 +1729,7 @@ function shift(rig, hips, centre) {
     if (!standing(rig)) blend(rig, L, L, -1, 0);
   }
   const pins = pin();
-  const { poly } = soles(rig);
+  const { poly } = soles(rig, true);
   const m = 0.015 * rig.scale;
   const mid = [0, 1].map((k) => (Math.min(...poly.map((p) => p[k])) + Math.max(...poly.map((p) => p[k]))) / 2); // halfway from heel to toe
   const bar = () => grip(rig, 'L', new V3()).add(grip(rig, 'R', new V3())).multiplyScalar(0.5);

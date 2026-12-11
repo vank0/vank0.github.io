@@ -1,15 +1,11 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { decode, makeModel, solve, measure, tapeRing, tapeBF, fit, vertexNormals, LIMITS, REGIONS, JOINTS, BONES } from './shape.js';
 import { MUSCLES, muscleLabels, neighbours, tint } from './muscles.js';
-import { makeRig, setRest, getPose, setPose, tweenPose, jointWorld, dragStart, dragTo, applyPose, perform, grip, setHand, track, finish, settle, turnJoint, jointAngle, jointRange, JOINT_MOVES, HANDLES, SEGMENTS, FINGER_JOINT, JI, BI } from './rig.js';
+import { setRest, getPose, setPose, tweenPose, jointWorld, dragStart, dragTo, applyPose, perform, grip, setHand, track, finish, settle, turnJoint, jointAngle, jointRange, JOINT_MOVES, HANDLES, SEGMENTS, FINGER_JOINT, JI, BI } from './rig.js';
 import * as mocap from './mocap.js';
-import { moveAt } from './moves.js';
 import { drill } from './drills.js';
+import { studio, clay, makeBody, BODY, WORK } from './studio.js';
+import { player } from './play.js';
 
 const $ = (id) => document.getElementById(id);
 const f0 = new Intl.NumberFormat('bg-BG', { maximumFractionDigits: 0 });
@@ -21,7 +17,6 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t
 const SEXES = ['male', 'female'];
 const KEY = { male: 'm', female: 'f' };
 const DEFAULTS = { male: { h: 178, w: 78, bf: 19 }, female: { h: 165, w: 62, bf: 30 } }; // ≈ population-typical at 30 (Gallagher 2000)
-const BODY = new THREE.Color('#bab6b0'); // one neutral clay grey for both: no skin, no sex colours
 const HOT = '#22d3ee'; // the joint under the pointer or in the sliders
 // ACE categories: [upper bound (exclusive), label].
 const ACE = {
@@ -87,46 +82,16 @@ try {
   throw new Error('no webgl');
 }
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.VSMShadowMap; // blurred, so the key reads as a big softbox, not a bare bulb
-// A photo studio: the room lights everything softly, one big key above front-left
-// casts soft shadows (the bodies onto themselves too), a cool rim from behind
-// draws the silhouette, and ambient occlusion darkens creases and contacts.
-const scene = new THREE.Scene();
-scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
-scene.environmentIntensity = 0.3; // fill well under the key (about 3 : 1), so the forms model
-const key = new THREE.DirectionalLight('#fff4e8', 3.6);
-key.position.set(-2.6, 4, 2.4);
-key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048);
-Object.assign(key.shadow.camera, { left: -2.5, right: 2.5, top: 3, bottom: -1, near: 0.5, far: 12 });
-key.shadow.radius = 10;
-key.shadow.blurSamples = 16;
-key.shadow.bias = -0.0005;
-key.shadow.normalBias = 0.01;
-scene.add(key);
-const rim = new THREE.DirectionalLight('#e8efff', 1.8);
-rim.position.set(2.4, 3, -3.6);
-scene.add(rim);
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(12, 12), new THREE.ShadowMaterial({ opacity: 0.28 }));
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
 const cam = new THREE.PerspectiveCamera(26, 1, 0.05, 60);
 const camNow = { tx: 0, ty: 0.9, dist: 6 };
-const material = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.62, metalness: 0, specularIntensity: 0.6, sheen: 0.2, sheenRoughness: 0.7, sheenColor: new THREE.Color('#ffffff') });
-// Multisampled, since the canvas's own antialiasing is lost once frames go through passes.
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
-composer.addPass(new RenderPass(scene, cam));
-const ao = new GTAOPass(scene, cam);
-ao.updateGtaoMaterial({ radius: 0.3, scale: 1.6, distanceFallOff: 0.5, samples: 16 }); // metres; armpits, crotch, chin, feet on the floor
-composer.addPass(ao);
-composer.addPass(new OutputPass());
+const stage = studio(renderer, cam); // neutral clay under a photo-studio light (studio.js)
+const { scene } = stage;
+const material = clay();
 const pickMat = new THREE.MeshBasicMaterial();
 
 let raf = 0;
-const request = () => { if (!raf) raf = requestAnimationFrame(frame); };const dirty = new Set(SEXES);
+const request = () => { if (!raf) raf = requestAnimationFrame(frame); };
+const dirty = new Set(SEXES);
 let D;
 
 try {
@@ -136,25 +101,14 @@ try {
   throw e;
 }
 for (const sex of SEXES) {
-  const g = new THREE.BufferGeometry();
-  const index = new THREE.BufferAttribute(D.tris, 1);
-  g.setIndex(index);
-  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(D.n * 3), 3));
-  g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(D.n * 3), 3));
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(D.skin.index, 4));
-  g.setAttribute('skinWeight', new THREE.BufferAttribute(D.skin.weight, 4, true));
-  const mesh = new THREE.SkinnedMesh(g, material);
-  mesh.castShadow = mesh.receiveShadow = true;
-  mesh.frustumCulled = false; // a pose moves it past its rest bounds
-  const rig = makeRig(mesh, D.n);
+  const { g, mesh, pivot, rig } = makeBody(D, material);
   // Clicks hit-test the posed shape, which settle() keeps in rig.posed.
   const pg = new THREE.BufferGeometry();
-  pg.setIndex(index);
+  pg.setIndex(g.index);
   pg.setAttribute('position', new THREE.BufferAttribute(rig.posed, 3));
   const pick = new THREE.Mesh(pg, pickMat);
   pick.visible = false;
-  const pivot = new THREE.Group();
-  pivot.add(mesh, pick);
+  pivot.add(pick);
   scene.add(pivot);
   bodies[sex] = { sex, g, mesh, pivot, rig, pick, pose: saved.pose?.[sex] ?? null, model: makeModel(D, sex), thick: null, rest: null, reach: 0.6, height: 1.7 };
 }
@@ -162,7 +116,7 @@ status.hidden = true;
 
 // ---- per-body rebuild ----
 function rebuild(b) {
-  if (moving) moving.set[b.sex] = null; // a new body: the exercise measures it again
+  if (moving?.run[b.sex]) { moving.run[b.sex].stop(); moving.run[b.sex] = null; } // a new body: the exercise sets up on it again
   const v = vals[b.sex];
   const r = solve(b.model, v.h, v.w, v.bf);
   tape(b, r);
@@ -205,8 +159,6 @@ function posed(b) {
 }
 
 const tmp = new THREE.Color();
-// The muscles an exercise works: its main ones red, those that help amber.
-const WORK = { main: new THREE.Color('#e5484d'), help: new THREE.Color('#f5a524') };
 let NB = null; // vertex neighbours, for the muscles' soft edges
 function paint(b) {
   const c = b.g.attributes.color.array;
@@ -219,8 +171,8 @@ function paint(b) {
   for (let i = 0; i < D.n; i++) {
     let cr = r, cg = g, cb = bl;
     if (ex) {
-      const h = b.worked.help[i] * 0.7;
-      const m = b.worked.main[i] * 0.85;
+      const h = b.worked.help[i] * WORK.helpK;
+      const m = b.worked.main[i] * WORK.mainK;
       cr += (WORK.help.r - cr) * h; cg += (WORK.help.g - cg) * h; cb += (WORK.help.b - cb) * h;
       cr += (WORK.main.r - cr) * m; cg += (WORK.main.g - cg) * m; cb += (WORK.main.b - cb) * m;
     } else if (view.fat) {
@@ -351,7 +303,7 @@ function frame() {
   cam.position.set(camNow.tx, camNow.ty + camNow.dist * Math.sin(view.pitch), camNow.dist * Math.cos(view.pitch));
   cam.lookAt(camNow.tx, camNow.ty, 0);
   if (view.tape) for (const s of SEXES) placeRings(bodies[s]);
-  composer.render();
+  stage.render();
   if (view.tape) placeTags();
   drawSkeleton();
   syncViews();
@@ -457,8 +409,7 @@ new ResizeObserver(() => {
   const w = canvas.clientWidth;
   const h = canvas.clientHeight;
   renderer.setSize(w, h, false);
-  composer.setSize(w, h);
-  ao.setSize(w, h); // ponytail: occlusion at CSS pixels (a quarter of the work on a 2× screen); it is soft anyway
+  stage.resize(w, h);
   const dpr = Math.min(devicePixelRatio, 2);
   ov.width = Math.round(w * dpr);
   ov.height = Math.round(h * dpr);
@@ -840,7 +791,7 @@ let sliding = false; // a slider gesture under way: one undo step for all of it
 const camSw = $('camera');
 camSw.checked = false; // a reload may restore the box ticked; the camera starts only when asked
 let playing = 0; // animation frame of a take being played
-let moving = null; // the exercise shown: { m, t0, raf, set: sex → setUp(), from: the poses it started from }
+let moving = null; // the exercise shown: { m, t0, raf, run: sex → kit.start(), from: the poses it started from }
 const tweens = new Map(); // sex → a glide to its pose: { from, t0, ms, hang }
 /** The camera, a take or an exercise has the pose: joints cannot be dragged meanwhile. */
 const live = () => camSw.checked || !!playing || !!moving;
@@ -1185,305 +1136,19 @@ const cues = $('cues');
 cues.open = matchMedia('(min-width: 600px)').matches; // on a phone the card opens on request
 cues.addEventListener('toggle', request);
 const BLEND = 0.6; // s from the pose before into the exercise
-const METAL = new THREE.MeshStandardMaterial({ color: '#9ba1a9', metalness: 0.8, roughness: 0.32 });
-const RUBBER = new THREE.MeshStandardMaterial({ color: '#25272c', roughness: 0.85 });
-const PAD = new THREE.MeshStandardMaterial({ color: '#34373e', roughness: 0.7 });
-const FRAME = new THREE.MeshStandardMaterial({ color: '#5d636c', metalness: 0.5, roughness: 0.5 });
-const BAND = new THREE.MeshStandardMaterial({ color: '#4f8f5a', roughness: 0.6 });
-const CABLE = new THREE.MeshStandardMaterial({ color: '#2b2d31', roughness: 0.5 });
-const BALL = new THREE.MeshStandardMaterial({ color: '#7a5a43', roughness: 0.75 });
-const SWISS = new THREE.MeshStandardMaterial({ color: '#6f8fb3', roughness: 0.55 });
-const WALL = new THREE.MeshStandardMaterial({ color: '#c9c8c2', roughness: 0.9 });
-const UP = new THREE.Vector3(0, 1, 0);
-const BOX = new THREE.BoxGeometry(1, 1, 1);
-const ROD = new THREE.CylinderGeometry(1, 1, 1, 20); // radius 1, height 1, along y
-const BALLG = new THREE.SphereGeometry(1, 24, 16);
-const part = (geo, mat, sx = 1, sy = 1, sz = 1) => {
-  const m = new THREE.Mesh(geo, mat);
-  m.scale.set(sx, sy, sz);
-  m.castShadow = m.receiveShadow = true;
-  return m;
-};
-const cyl = (r, h, mat, y = 0) => {
-  const m = part(ROD, mat, r, h, r);
-  m.position.y = y;
-  return m;
-};
-/** A rod from a to b (body space) of radius r. */
-function span(o, a, b, r) {
-  const d = b.clone().sub(a);
-  o.position.copy(a).addScaledVector(d, 0.5);
-  o.scale.set(r, Math.max(d.length(), 1e-4), r);
-  o.quaternion.setFromUnitVectors(UP, d.normalize());
-}
-// Vertices by the bone that moves them most: the parts props are placed under.
-const DOM = new Uint8Array(D.n);
-for (let v = 0; v < D.n; v++) {
-  let k = v * 4;
-  for (let j = k + 1; j < v * 4 + 4; j++) if (D.skin.weight[j] > D.skin.weight[k]) k = j;
-  DOM[v] = D.skin.index[k];
-}
-const PARTS = { hips: ['hips'], chest: ['chest', 'spine'], spine: ['spine', 'chest'], torso: ['hips', 'spine', 'chest'], feet: ['foot.L', 'foot.R'], 'foot.L': ['foot.L'], 'foot.R': ['foot.R'], hands: ['hand.L', 'hand.R'], 'hand.R': ['hand.R'], upperarm: ['upperarm.L', 'upperarm.R'], shin: ['shin.L', 'shin.R'], thigh: ['thigh.L', 'thigh.R'] };
-const partVerts = {};
-const vertsOf = (name) => (partVerts[name] ??= (() => {
-  const want = new Set(PARTS[name].map((n) => BI[n]));
-  const out = [];
-  for (let v = 0; v < D.n; v++) if (want.has(DOM[v])) out.push(v);
-  return out;
-})());
-/** Bounds of a part on the posed body (body space). */
-function bounds(b, name) {
-  const P = b.rig.posed;
-  const o = { x0: Infinity, x1: -Infinity, y0: Infinity, y1: -Infinity, z0: Infinity, z1: -Infinity };
-  for (const v of vertsOf(name)) {
-    const x = P[v * 3], y = P[v * 3 + 1], z = P[v * 3 + 2];
-    if (x < o.x0) o.x0 = x; if (x > o.x1) o.x1 = x;
-    if (y < o.y0) o.y0 = y; if (y > o.y1) o.y1 = y;
-    if (z < o.z0) o.z0 = z; if (z > o.z1) o.z1 = z;
-  }
-  return o;
-}
-const at = (b, j) => b.mesh.worldToLocal(jointWorld(b.rig, JI[j], new THREE.Vector3()));
-const mid = (rig, out) => grip(rig, 'L', out).add(grip(rig, 'R', new THREE.Vector3())).multiplyScalar(0.5);
-const from = (b, side) => (side === 'mid' ? mid(b.rig, new THREE.Vector3()) : side.startsWith('foot') ? at(b, `ankle.${side.slice(-1)}`) : grip(b.rig, side, new THREE.Vector3()));
-
-// What an exercise is done with and on. make() builds it; static ones are placed once from key q.at (setUp), the rest every frame.
-const PROPS = {
-  bar: {
-    make: (q) => {
-      const L = q.len ?? 2.2;
-      const sl = Math.min(0.44, L * 0.2);
-      const plates = q.plates ? [cyl(0.225, 0.11, RUBBER, L / 2 - sl + 0.07), cyl(0.225, 0.11, RUBBER, -(L / 2 - sl + 0.07))] : [];
-      const g = new THREE.Group().add(cyl(0.014, L - 2 * sl, METAL), cyl(0.025, sl, METAL, L / 2 - sl / 2), cyl(0.025, sl, METAL, -(L / 2 - sl / 2)), ...plates);
-      g.userData.plates = plates;
-      return g;
-    },
-    place: (o, b, m, set) => {
-      const L = grip(b.rig, 'L', new THREE.Vector3());
-      const R = grip(b.rig, 'R', new THREE.Vector3());
-      o.position.copy(L).add(R).multiplyScalar(0.5);
-      o.quaternion.setFromUnitVectors(UP, L.sub(R).normalize());
-      const r = m.rests ? Math.max(0.1, set.low) : 0.225; // a bar put down on the floor between reps: plates as tall as it lies low
-      for (const p of o.userData.plates) p.scale.set(r, 0.11, r);
-    },
-  },
-  bell: {
-    make: () => new THREE.Group().add(cyl(0.016, 0.2, METAL), cyl(0.055, 0.06, RUBBER, 0.12), cyl(0.055, 0.06, RUBBER, -0.12)),
-    place: (o, b, m, set, q) => {
-      o.position.copy(from(b, q.side));
-      if (q.side === 'mid') { o.quaternion.identity(); return; } // one weight held upright in both hands
-      const a = (j) => at(b, `${j}.${q.side}`);
-      o.quaternion.setFromUnitVectors(UP, a('index0').sub(a('pinky0')).normalize()); // across the palm
-    },
-  },
-  kb: {
-    make: () => {
-      const g = new THREE.Group().add(part(BALLG, RUBBER, 0.085, 0.085, 0.085), cyl(0.01, 0.1, METAL, 0.06));
-      g.children[0].position.y = -0.11;
-      return g;
-    },
-    place: (o, b, m, set, q) => o.position.copy(from(b, q.side)),
-  },
-  ball: {
-    make: (q) => part(BALLG, BALL, q.r ?? 0.11, q.r ?? 0.11, q.r ?? 0.11),
-    place: (o, b) => o.position.copy(mid(b.rig, new THREE.Vector3())),
-  },
-  line: {
-    make: (q) => part(ROD, q.band ? BAND : CABLE),
-    place: (o, b, m, set, q) => span(o, from(b, q.from ?? 'mid'), new THREE.Vector3(...q.to).multiplyScalar(b.rig.scale).add(set.base), q.band ? 0.01 : 0.008), // thicker than life, to be seen
-  },
-  landmine: {
-    make: () => part(ROD, METAL),
-    place: (o, b, m, set) => span(o, new THREE.Vector3(0, 0.03, 1.75 * b.rig.scale).add(set.base), mid(b.rig, new THREE.Vector3()), 0.025),
-  },
-  platform: {
-    make: () => part(BOX, PAD, 0.6, 0.04, 0.5),
-    place: (o, b) => {
-      const n = new THREE.Vector3(0, 0.66, 0.74).normalize(); // the sled's travel
-      o.position.copy(at(b, 'ankle.L')).add(at(b, 'ankle.R')).multiplyScalar(0.5).addScaledVector(n, 0.08 * b.rig.scale);
-      o.quaternion.setFromUnitVectors(UP, n);
-    },
-  },
-  swiss: {
-    make: () => part(BALLG, SWISS),
-    place: (o, b, m, set, q) => {
-      const p = bounds(b, q.under);
-      const r = Math.max(0.2, p.y0 / 2);
-      o.scale.setScalar(r);
-      o.position.set((p.x0 + p.x1) / 2, r, (p.z0 + p.z1) / 2);
-    },
-  },
-  // Static: placed under or beside the body as it is at key q.at.
-  box: {
-    make: () => part(BOX, PAD),
-    fit: (o, b, m, set, q) => {
-      const p = bounds(b, q.under);
-      const h = Math.max(0.02, p.y0);
-      const [w, d] = q.size ?? [0.4, 0.4];
-      o.scale.set(Math.max(w, p.x1 - p.x0 + 0.06), h, Math.max(d, q.under === 'hips' ? 0 : p.z1 - p.z0 + 0.06));
-      o.position.set((p.x0 + p.x1) / 2, h / 2, (p.z0 + p.z1) / 2);
-    },
-  },
-  bench: {
-    make: () => part(BOX, PAD),
-    fit: (o, b) => {
-      const p = bounds(b, 'torso');
-      o.scale.set(0.3, Math.max(0.02, p.y0), 1.2);
-      o.position.set(b.rig.bones[0].position.x, p.y0 / 2, (p.z0 + p.z1) / 2 - 0.1);
-    },
-  },
-  pad: {
-    make: (q) => new THREE.Group().add(part(BOX, q.wall ? WALL : PAD), cyl(0.03, 1, FRAME)),
-    fit: (o, b, m, set, q) => {
-      const arm = q.under === 'upperarm'; // a preacher pad under both upper arms, else a backrest along the trunk
-      const two = (j) => at(b, `${j}.L`).add(at(b, `${j}.R`)).multiplyScalar(0.5);
-      const H = arm ? two('shoulder') : at(b, 'hips');
-      const N = arm ? two('elbow') : at(b, 'neck');
-      const u = N.clone().sub(H);
-      const len = u.length() + 0.12;
-      u.normalize();
-      const n = new THREE.Vector3(0, u.z, -u.y).normalize().multiplyScalar(q.side === 'front' || arm ? -1 : 1); // toward the back (or chest); the back of the arms
-      let off = 0;
-      const P = b.rig.posed;
-      for (const v of vertsOf(arm ? 'upperarm' : 'torso')) off = Math.max(off, (P[v * 3] - H.x) * n.x + (P[v * 3 + 1] - H.y) * n.y + (P[v * 3 + 2] - H.z) * n.z);
-      const [slab, post] = o.children;
-      if (q.wall) {
-        slab.scale.set(1.4, 2.2, 0.06);
-        slab.position.set(H.x, 1.1, H.z + n.z * (off + 0.03));
-        post.visible = false;
-        return;
-      }
-      const p = arm && bounds(b, 'upperarm');
-      slab.scale.set(arm ? p.x1 - p.x0 + 0.04 : 0.34, len, 0.07);
-      slab.position.copy(H).addScaledVector(u, len * 0.42).addScaledVector(n, off + 0.035);
-      slab.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), n);
-      slab.quaternion.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0).applyQuaternion(slab.quaternion), u));
-      const foot = slab.position.clone().addScaledVector(u, arm ? len * 0.45 : 0); // under a preacher pad the post stands past the elbows, between the knees
-      post.visible = foot.y > 0.1;
-      span(post, new THREE.Vector3(foot.x, 0, foot.z), foot, 0.03);
-    },
-  },
-  rack: {
-    make: () => {
-      const g = new THREE.Group().add(cyl(0.016, 1.3, METAL), cyl(0.025, 1, FRAME), cyl(0.025, 1, FRAME)); // a pull-up bar on two posts
-      g.children[0].rotation.z = Math.PI / 2;
-      return g;
-    },
-    fit: (o, b, m, set) => {
-      const [top, ...posts] = o.children;
-      o.position.set(set.bar.x, 0, set.bar.z);
-      top.position.y = set.bar.y;
-      posts.forEach((p, k) => { p.scale.y = set.bar.y; p.position.set(k ? -0.65 : 0.65, set.bar.y / 2, 0); });
-    },
-  },
-  bars: {
-    make: () => new THREE.Group().add(...[0, 1].flatMap(() => [cyl(0.02, 0.7, METAL), cyl(0.025, 1, FRAME)])),
-    fit: (o, b, m, set) => {
-      const y = set.bar.y;
-      const hands = [grip(b.rig, 'L', new THREE.Vector3()), grip(b.rig, 'R', new THREE.Vector3())];
-      hands.forEach((h, k) => {
-        const [rail, post] = o.children.slice(k * 2, k * 2 + 2);
-        rail.rotation.x = Math.PI / 2;
-        rail.position.set(h.x, y, h.z);
-        post.scale.y = y;
-        post.position.set(h.x, y / 2, h.z - 0.3);
-      });
-    },
-  },
-  stack: {
-    make: () => part(BOX, FRAME),
-    fit: (o, b, m, set, q) => {
-      const a = new THREE.Vector3(...q.to).multiplyScalar(b.rig.scale).add(set.base);
-      const h = Math.max(a.y + 0.15, 1.9);
-      const out = new THREE.Vector3(a.x, 0, a.z).sub(new THREE.Vector3(set.base.x, 0, set.base.z)).normalize().multiplyScalar(0.12);
-      o.scale.set(0.3, h, 0.18);
-      o.position.set(a.x + out.x, h / 2, a.z + out.z);
-    },
-  },
-  roller: {
-    make: (q) => {
-      const r = cyl(0.075, 0.9, SWISS);
-      r.rotation[q.along === 'z' ? 'x' : 'z'] = Math.PI / 2; // across the body
-      return new THREE.Group().add(r);
-    },
-    fit: (o, b, m, set, q) => {
-      const p = bounds(b, q.under ?? 'torso');
-      o.position.set((p.x0 + p.x1) / 2, 0.075, (p.z0 + p.z1) / 2);
-    },
-  },
-  sled: {
-    make: () => part(BOX, FRAME),
-    fit: (o, b) => {
-      const h = mid(b.rig, new THREE.Vector3());
-      o.scale.set(0.6, Math.max(0.3, h.y), 0.5);
-      o.position.set(h.x, Math.max(0.3, h.y) / 2, h.z + 0.3);
-    },
-  },
-};
-const fixOf = (b, m, set, air = 0) => ({ lo: m.fix ? set.lo : undefined, up: ((m.up ?? 0) + air) * b.rig.scale });
-/** What an exercise needs from a body, once: steady framing, how low the bar comes, the floor it is held at, where the gear stands. */
-function setUp(b, m) {
-  const set = { reach: 0, height: 0, low: Infinity, lo: Infinity, bar: null, base: new THREE.Vector3(b.rig.rest[0].x, 0, b.rig.rest[0].z) }; // base: under the pelvis at rest, where gear anchors are measured from
-  const pose = (i, fix, hang) => {
-    perform(b.rig, moveAt({ ...m, cycle: [[i, 1]] }, 0));
-    return settle(b.rig, b.rest, D.skin.index, D.skin.weight, hang, 1, fix);
-  };
-  m.keys.forEach((_, i) => (set.lo = Math.min(set.lo, pose(i).lo)));
-  let hang = -Infinity;
-  m.keys.forEach((key, i) => {
-    const e = pose(i, fixOf(b, m, set, key.air));
-    set.reach = Math.max(set.reach, e.reach);
-    set.height = Math.max(set.height, e.height);
-    const g = mid(b.rig, new THREE.Vector3());
-    set.low = Math.min(set.low, g.y);
-    if (m.ground === 'hang' && g.y > hang) { hang = g.y; set.bar = g; } // the highest the hands come over the lowest point: the feet clear the floor in every key
-  });
-  if (set.bar) set.bar.y += 0.12 * b.rig.scale;
-  // Static gear, from the key it is set up for.
-  set.fit = m.props.map((q, j) => (PROPS[q.kind]?.fit ? j : -1)).filter((j) => j >= 0);
-  for (const j of set.fit) {
-    const q = m.props[j];
-    const i = Math.min(q.at ?? 0, m.keys.length - 1);
-    pose(i, fixOf(b, m, set, m.keys[i].air), set.bar?.y);
-    PROPS[q.kind].fit(b.props[j], b, m, set, q);
-  }
-  if (m.props.some((q) => q.kind === 'bar' || q.kind === 'bench' || q.kind === 'landmine')) set.reach = Math.max(set.reach, 1.1);
-  for (const q of m.props) if (q.kind === 'stack') set.reach = Math.max(set.reach, Math.max(Math.abs(q.to[0]), Math.abs(q.to[2])) * b.rig.scale + 0.3); // the weight stacks beside or before the body, in either view
-  if (set.bar) {
-    set.reach = Math.max(set.reach, 0.7);
-    set.height = Math.max(set.height, set.bar.y + 0.1);
-  }
-  return set;
-}
-function placeProps(b, m, set) {
-  m.props.forEach((q, j) => PROPS[q.kind]?.place?.(b.props[j], b, m, set, q));
-}
-function dropProps(b) {
-  for (const o of b.props ?? []) b.pivot.remove(o);
-  b.props = [];
-}
+const kit = player(D); // the gear and set-up of every exercise (play.js)
 function stepMove() {
   const t = (performance.now() - moving.t0) / 1000;
   const { m } = moving;
-  const p = moveAt(m, t);
   const f = reduce ? 1 : jerk(Math.min(1, t / BLEND));
   for (const s of SEXES) {
     const b = bodies[s];
     const h = vals[s].h / 100;
-    if (!moving.set[s]) {
-      dropProps(b);
-      b.props = m.props.map((q) => PROPS[q.kind]?.make(q) ?? new THREE.Group());
-      for (const o of b.props) b.pivot.add(o);
-      moving.set[s] = setUp(b, m);
-    }
-    const set = moving.set[s];
-    perform(b.rig, p);
-    if (f < 1) tweenPose(b.rig, moving.from[s], getPose(b.rig, h), f, h);
-    settle(b.rig, b.rest, D.skin.index, D.skin.weight, set.bar?.y, f, fixOf(b, m, set, p.air));
-    b.reach = set.reach;
-    b.height = set.height;
+    const run = (moving.run[s] ??= kit.start(b, m));
+    run.frame(t, f, moving.from[s], h);
+    b.reach = run.set.reach;
+    b.height = run.set.height;
     b.pickDirty = true;
-    placeProps(b, m, set);
   }
   request();
   moving.raf = requestAnimationFrame(stepMove);
@@ -1495,7 +1160,7 @@ function startMove(m) {
   if (camSw.checked) { camSw.checked = false; camSw.dispatchEvent(new Event('change')); }
   stopMove(false);
   landGlides();
-  moving = { m, t0: performance.now(), set: {}, from };
+  moving = { m, t0: performance.now(), run: {}, from };
   for (const s of SEXES) {
     bodies[s].worked = null;
     paint(bodies[s]);
@@ -1518,12 +1183,12 @@ function startMove(m) {
 function stopMove(back = true) {
   if (!moving) return;
   const was = posesNow();
-  const { m, set } = moving;
+  const { m, run } = moving;
   cancelAnimationFrame(moving.raf);
   moving = null;
   for (const s of SEXES) {
     const b = bodies[s];
-    dropProps(b);
+    run[s]?.stop();
     setPose(b.rig, b.pose, vals[s].h / 100);
     settleBody(b);
     b.worked = null;
@@ -1533,7 +1198,7 @@ function stopMove(back = true) {
   for (const li of picks.children) li.firstChild.setAttribute('aria-pressed', 'false');
   cues.hidden = true;
   stopBtn.hidden = true;
-  if (back) glideFrom(was, m.ground === 'hang' ? Object.fromEntries(SEXES.map((s) => [s, set[s]?.bar?.y])) : null);
+  if (back) glideFrom(was, m.ground === 'hang' ? Object.fromEntries(SEXES.map((s) => [s, run[s]?.set.bar?.y])) : null);
   showSkel();
   request();
 }
