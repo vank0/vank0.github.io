@@ -86,7 +86,7 @@ const forKind = (list, coach) => list.filter((c) => c.url.includes("coach.html")
  * `matchAll` returns every SAME-ORIGIN window, and `includeUncontrolled` widens
  * that to clients outside this worker's scope. One origin here serves /gymos/,
  * /gymos-coach/ and /gymos-gym/, plus every other PWA on vank0.github.io and the
- * previous /gymlog/ build that installed devices still hold. Unfiltered, an open
+ * previous /fortivs/ build that installed devices still hold. Unfiltered, an open
  * coach tab counted as "the user is looking at this", which silenced the rest
  * alert the whole feature exists for — and a notification tap focused whichever
  * of those apps was most recently used and then gave up.
@@ -96,7 +96,7 @@ const ownWindows = (list) => list.filter((c) => c.url.startsWith(self.registrati
 /** The locale the app was in when it last stored one; falls back to English. */
 async function pushLocale() {
   try {
-    const cache = await caches.open("gymlog-push-prefs");
+    const cache = await caches.open("fortivs-push-prefs");
     const res = await cache.match("locale");
     const tag = res ? await res.text() : "en";
     return PUSH_COPY[tag] ? tag : "en";
@@ -137,7 +137,7 @@ self.addEventListener("push", (event) => {
         // Per kind. One shared tag made a plan reminder REPLACE a live rest
         // alert on the lock screen, and each kind wants its own
         // replace-the-previous behaviour anyway.
-        tag: `gymlog-${kind}`,
+        tag: `fortivs-${kind}`,
         renotify: !visible,
         // A test is the one push whose whole purpose is to be noticed, and it is
         // sent from a screen the user is looking at — the exact case the silent
@@ -222,8 +222,8 @@ self.addEventListener("pushsubscriptionchange", (event) => {
  *  between a broken chain and an app that has not updated yet. */
 self.addEventListener("message", (event) => {
   const msg = event.data;
-  if (!msg || msg.type !== "gymlog-push-ping") return;
-  const reply = { type: "gymlog-push-pong", version: PUSH_SW_VERSION, kinds: Object.keys(PUSH_COPY.en) };
+  if (!msg || msg.type !== "fortivs-push-ping") return;
+  const reply = { type: "fortivs-push-pong", version: PUSH_SW_VERSION, kinds: Object.keys(PUSH_COPY.en) };
   if (event.ports && event.ports[0]) event.ports[0].postMessage(reply);
   else if (event.source) event.source.postMessage(reply);
 });

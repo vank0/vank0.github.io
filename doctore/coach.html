@@ -18,37 +18,37 @@
       // Pre-paint theme and language, as in index.html.
       (function () {
         try {
-          var m = localStorage.getItem("gymlog.theme.v1");
+          var m = localStorage.getItem("fortivs.theme.v1") || localStorage.getItem("gymlog.theme.v1"); // old name: first boot after the rename
           var t = m === "light" || m === "dark" ? m
             : (m === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
           document.documentElement.setAttribute("data-theme", t);
-          var l = localStorage.getItem("gymlog.locale.v1");
+          var l = localStorage.getItem("fortivs.locale.v1");
           document.documentElement.setAttribute("lang", l === "en" ? "en" : "bg");
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="../gymos/assets/coach-C8Axg3E-.js"></script>
+    <script type="module" crossorigin src="../gymos/assets/coach-BCmHgSto.js"></script>
     <link rel="modulepreload" crossorigin href="../gymos/assets/rolldown-runtime-hePW80VL.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/modulepreload-polyfill-P2Xu9kJm.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/legacyNames-BcUlZ96S.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/react-D7Gq2U9M.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/pwa-CFQSTuzh.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/supabase-DWuhtgaR.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/gymos-Bbl9Bf-G.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/theme-B1FOEuaF.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/profile-ycOWWSO2.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/fortivs-CEg8Ju7B.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/theme-DvdxJ_-K.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/profile-IVEruD5n.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/vbtCue-BZviwMFk.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/beep-KMPkPVVe.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/beep-C73Fwdyp.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/wakeLock-CMOfGiCd.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/doctoreUrl-BokZWg00.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/rpc-sAYj2Tz6.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/channel-DAKqFQwn.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/boardStore-7xpAGUYd.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/BloomSvg-D38BhP8S.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/boardStore-qZDtRJD9.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/BloomSvg-D1GQ2or6.js">
     <link rel="modulepreload" crossorigin href="../gymos/assets/barcodeDetector-DtjcAURB.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/QrScanner-CbIytXup.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/QRCodeView-CgDLcxMP.js">
-    <link rel="modulepreload" crossorigin href="../gymos/assets/pushCore-DcKSKNQq.js">
-    <link rel="stylesheet" crossorigin href="../gymos/assets/gymos-BVS0UVye.css">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/QrScanner-a7EpSq9S.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/QRCodeView-DLBYax6E.js">
+    <link rel="modulepreload" crossorigin href="../gymos/assets/pushCore-D6VVm6Jn.js">
+    <link rel="stylesheet" crossorigin href="../gymos/assets/fortivs-BVS0UVye.css">
     <link rel="stylesheet" crossorigin href="../gymos/assets/BloomSvg-D1JzwgTk.css">
     <link rel="stylesheet" crossorigin href="../gymos/assets/QrScanner-CsoO-2lD.css">
     <link rel="stylesheet" crossorigin href="../gymos/assets/coach-DAAu9PHb.css">

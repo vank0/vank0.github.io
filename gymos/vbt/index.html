@@ -27,34 +27,34 @@
       // Pre-paint theme and language, as in index.html.
       (function () {
         try {
-          var m = localStorage.getItem("gymlog.theme.v1");
+          var m = localStorage.getItem("fortivs.theme.v1") || localStorage.getItem("gymlog.theme.v1"); // old name: first boot after the rename
           var t = m === "light" || m === "dark" ? m
             : (m === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
           document.documentElement.setAttribute("data-theme", t);
-          var l = localStorage.getItem("gymlog.locale.v1");
+          var l = localStorage.getItem("fortivs.locale.v1");
           document.documentElement.setAttribute("lang", l === "en" ? "en" : "bg");
         } catch (e) {}
       })();
     </script>
-    <script type="module" crossorigin src="../assets/vbt-BThUfAC3.js"></script>
+    <script type="module" crossorigin src="../assets/vbt-CfUamtP2.js"></script>
     <link rel="modulepreload" crossorigin href="../assets/rolldown-runtime-hePW80VL.js">
-    <link rel="modulepreload" crossorigin href="../assets/modulepreload-polyfill-P2Xu9kJm.js">
+    <link rel="modulepreload" crossorigin href="../assets/legacyNames-BcUlZ96S.js">
     <link rel="modulepreload" crossorigin href="../assets/react-D7Gq2U9M.js">
     <link rel="modulepreload" crossorigin href="../assets/supabase-DWuhtgaR.js">
-    <link rel="modulepreload" crossorigin href="../assets/gymos-Bbl9Bf-G.js">
-    <link rel="modulepreload" crossorigin href="../assets/siteEvents-BAWyZsbt.js">
-    <link rel="modulepreload" crossorigin href="../assets/theme-B1FOEuaF.js">
-    <link rel="modulepreload" crossorigin href="../assets/ThemeToggle-DEvdU9jK.js">
+    <link rel="modulepreload" crossorigin href="../assets/fortivs-CEg8Ju7B.js">
+    <link rel="modulepreload" crossorigin href="../assets/siteEvents-BidsYOmR.js">
+    <link rel="modulepreload" crossorigin href="../assets/theme-DvdxJ_-K.js">
+    <link rel="modulepreload" crossorigin href="../assets/ThemeToggle-CpzGqSat.js">
     <link rel="modulepreload" crossorigin href="../assets/Phone-Bp9LNFF6.js">
-    <link rel="modulepreload" crossorigin href="../assets/WaitlistSheet-C6RtPEHp.js">
+    <link rel="modulepreload" crossorigin href="../assets/WaitlistSheet-DBwkJVGq.js">
     <link rel="modulepreload" crossorigin href="../assets/reps-BjWC4vMf.js">
     <link rel="modulepreload" crossorigin href="../assets/minimized-CvDpEJJ1.js">
-    <link rel="modulepreload" crossorigin href="../assets/BloomSvg-D38BhP8S.js">
-    <link rel="modulepreload" crossorigin href="../assets/vbtTrack-p8mT4MEP.js">
-    <link rel="modulepreload" crossorigin href="../assets/StrengthRing-BpeVSBRF.js">
+    <link rel="modulepreload" crossorigin href="../assets/BloomSvg-D1GQ2or6.js">
+    <link rel="modulepreload" crossorigin href="../assets/vbtTrack-C2jbb2mM.js">
+    <link rel="modulepreload" crossorigin href="../assets/StrengthRing-C7tAlBWQ.js">
     <link rel="modulepreload" crossorigin href="../assets/Devices.module-BAaSAsYz.js">
-    <link rel="modulepreload" crossorigin href="../assets/AppScreens-BJeBA2hc.js">
-    <link rel="stylesheet" crossorigin href="../assets/gymos-BVS0UVye.css">
+    <link rel="modulepreload" crossorigin href="../assets/AppScreens-Cjga-vSF.js">
+    <link rel="stylesheet" crossorigin href="../assets/fortivs-BVS0UVye.css">
     <link rel="stylesheet" crossorigin href="../assets/Phone-BS5Rkt69.css">
     <link rel="stylesheet" crossorigin href="../assets/BloomSvg-D1JzwgTk.css">
     <link rel="stylesheet" crossorigin href="../assets/StrengthRing-Dfxd8F70.css">
