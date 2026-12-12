@@ -87,7 +87,7 @@
 <ul>
   <li><b>Изпълнение на услугата</b> (чл. 6, ал. 1, б. „б“ от GDPR): акаунт, вход, синхронизация на тренировки, рутини, планове и настройки, съобщения, и поканата от списъка за чакане, която си поискал.</li>
   <li><b>Изричното ти съгласие</b> (чл. 6, ал. 1, б. „а“ и чл. 9, ал. 2, б. „а“): всички здравни данни, религиозната традиция, местоположението, известията, живото споделяне с треньор, частният календар, камерата и свързаните AI приложения. Съгласието е доброволно и можеш да го оттеглиш по всяко време, без това да засяга обработката дотогава. Ум и Добавки се изключват от Настройки, AI приложенията от Настройки → Свързани AI приложения, а известията от Настройки → Известия.</li>
-  <li><b>Легитимен интерес</b> (чл. 6, ал. 1, б. „е“): сигурността на сървърите и анонимното броене на началната страница (раздел 6).</li>
+  <li><b>Легитимен интерес</b> (чл. 6, ал. 1, б. „е“): сигурността на сървърите, защитата от ботове при вход с имейл и анонимното броене на началната страница (раздел 6).</li>
 </ul>
 
 <h2>4. Къде се пазят данните</h2>
@@ -106,6 +106,7 @@
   <li><b>Свързани AI приложения</b> (MCP, например Claude или Gemini): само след като изрично одобриш връзката. Приложението получава достъп само за четене до тренировките, сериите, рекордите, рутините, плановете и основните телесни мерки. Никога до чужди данни, съобщения, цикъл, кръвно налягане, лабораторни резултати, биоимпеданс, лекарства или религиозна традиция, ограничено в самата база данни. Каквото прочете, AI доставчикът обработва по своите условия, често в САЩ.</li>
   <li><b>Външни услуги, при твое действие:</b>
     <ul>
+      <li><b>Cloudflare Turnstile:</b> когато поискаш линк за вход по имейл, Cloudflare проверява, че не си бот. Вижда IP адреса ти и данни за браузъра и устройството само за тази проверка и се задължава да не ги ползва за реклама.</li>
       <li><b>Google:</b> вход с Google. Профилната снимка браузърът зарежда от Google.</li>
       <li><b>OpenStreetMap Nominatim:</b> търсене на място за планирана тренировка. Вижда въведения текст и IP адреса ти.</li>
       <li><b>Open-Meteo:</b> търсене на град за изгрев и залез. Вижда града и IP адреса ти.</li>
@@ -195,7 +196,7 @@
 <ul>
   <li><b>Providing the service</b> (GDPR Art. 6(1)(b)): account, sign-in, syncing workouts, routines, plans and settings, messages, and the waiting-list invitation you asked for.</li>
   <li><b>Your explicit consent</b> (Art. 6(1)(a) and Art. 9(2)(a)): all health data, religious tradition, location, notifications, live sharing with a coach, the private calendar, the camera and connected AI apps. Consent is voluntary and you can withdraw it at any time without affecting processing before that. Mind and Supplements are switched off in Settings, AI apps in Settings → Connected AI apps, notifications in Settings → Notifications.</li>
-  <li><b>Legitimate interest</b> (Art. 6(1)(f)): server security and the anonymous counting on the home page (section 6).</li>
+  <li><b>Legitimate interest</b> (Art. 6(1)(f)): server security, bot protection for email sign-in and the anonymous counting on the home page (section 6).</li>
 </ul>
 
 <h2>4. Where the data is kept</h2>
@@ -214,6 +215,7 @@
   <li><b>Connected AI apps</b> (MCP, for example Claude or Gemini): only after you explicitly approve the connection. The app gets read-only access to workouts, sets, records, routines, plans and basic body measurements. Never to other people's data, messages, cycle, blood pressure, lab results, bioimpedance, medicines or religious tradition, enforced in the database. Whatever it reads, the AI provider processes under its own terms, often in the USA.</li>
   <li><b>Outside services, when you act:</b>
     <ul>
+      <li><b>Cloudflare Turnstile:</b> when you ask for a sign-in link by email, Cloudflare checks that you are not a bot. It sees your IP address and data about your browser and device only for that check, and commits not to use them for advertising.</li>
       <li><b>Google:</b> Google sign-in. Your browser loads the profile picture from Google.</li>
       <li><b>OpenStreetMap Nominatim:</b> searching for a place for a scheduled workout. It sees the text you typed and your IP address.</li>
       <li><b>Open-Meteo:</b> searching for a city for sunrise and sunset. It sees the city and your IP address.</li>
