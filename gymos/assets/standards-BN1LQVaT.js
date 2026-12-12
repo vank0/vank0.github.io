@@ -1,1 +1,0 @@
-import{t as e}from"./db-BSvFq2D9.js";import{Wa as t}from"./fortivs-C6LOkrai.js";import{a as n}from"./profile-IVEruD5n.js";async function r(r){let i=n(),[a,o]=await Promise.all([e.records.where(`accountId`).equals(r).toArray(),e.exercises.toArray()]);return t(a,new Map(o.map(e=>[e.id,e.name])),i.sex,i.weightKg)}export{r as t};

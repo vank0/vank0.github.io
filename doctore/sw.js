@@ -6,11 +6,11 @@
  * does two things: the push alerts for calls and pulse alarms (the handlers are
  * Gladiator's push-sw.js, shared — it already routes `call` / `alarm` to
  * coach.html windows), and a network-first fetch so the board is installable.
- * No offline cache: the board is live or it is nothing. `1426` is filled
+ * No offline cache: the board is live or it is nothing. `1427` is filled
  * in by scripts/deploy.sh with the build that push-sw.js belongs to, and
  * `gymos/` with Gladiator's folder (`gymos/` on Pages, empty on fortivs.app).
  */
-importScripts("../gymos/push-sw.js?v=1426");
+importScripts("../gymos/push-sw.js?v=1427");
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
