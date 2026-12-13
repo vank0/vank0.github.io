@@ -1,1 +1,0 @@
-import{a as e,c as t,u as n}from"./profile-IVEruD5n.js";var r={place:null,consentAt:null,blur:!0,everyDays:28};function i(t=e()){return{...r,...t.photos??{}}}function a(){return i(n())}function o(e){t({photos:{...i(),...e}})}export{o as n,a as r,i as t};
