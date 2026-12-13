@@ -96,6 +96,7 @@
   <li><b>На устройството ти</b> (IndexedDB, localStorage, sessionStorage), за да работи приложението и без интернет.</li>
   <li><b>Supabase:</b> базата данни и входът. Сървърите са в ЕС (AWS eu-west-1, Ирландия). Всеки твой запис е достъпен само за теб, ограничено в самата база данни. Поддръжката на Supabase от САЩ и Сингапур работи по Стандартните договорни клаузи на ЕС. Функциите на сървъра за календар, AI връзка, известия и изтриване на акаунт може да се изпълняват в глобалната мрежа на Supabase.</li>
   <li><b>Cloudflare</b> (Cloudflare, Inc., САЩ): сервира файловете на fortivs.app. Като всеки уеб сървър вижда IP адреса ти при зареждане и пази технически логове за сигурност. Cloudflare участва в EU-U.S. Data Privacy Framework.</li>
+  <li><b>Резервно копие на базата</b>: веднъж седмично цялата база данни се копира в частно хранилище на Cloudflare R2 с местоположение в ЕС. Всяко копие се пази 90 дни и после се изтрива само. Копието се прави от автоматична задача в GitHub Actions (GitHub, Inc., САЩ): данните минават през сървъра на GitHub само докато трае копирането и не остават там.</li>
   <li><b>GitHub Pages</b> (GitHub, Inc., САЩ): старият адрес vank0.github.io, който до 9 януари 2027 само препраща към fortivs.app. GitHub записва IP адреса за сигурност и участва в EU-U.S. Data Privacy Framework.</li>
 </ul>
 
@@ -131,7 +132,7 @@
 <ul>
   <li><b>Достъп и преносимост</b> (чл. 15 и 20): Настройки → Поверителност → „Експорт на всички мои данни“ сваля един JSON файл с всичко.</li>
   <li><b>Поправка</b> (чл. 16): всичко се редактира в приложението.</li>
-  <li><b>Изтриване</b> (чл. 17): отделен запис се изтрива веднага. За синхронизацията между устройствата остава само технически знак с идентификатор и час, който изчезва след 180 дни. Настройки → Поверителност → „Изтрий акаунта и всички данни“ премахва веднага акаунта, всички записи, знаците за изтриване, AI връзките и данните на устройството.</li>
+  <li><b>Изтриване</b> (чл. 17): отделен запис се изтрива веднага. За синхронизацията между устройствата остава само технически знак с идентификатор и час, който изчезва след 180 дни. Настройки → Поверителност → „Изтрий акаунта и всички данни“ премахва веднага акаунта, всички записи, знаците за изтриване, AI връзките и данните на устройството. В резервните копия данните остават, докато те изтекат (т. 9).</li>
   <li><b>Ограничаване, възражение и оттегляне на съгласие</b> (чл. 18, 21 и 7): от Настройки или с имейл до нас.</li>
   <li><b>Автоматизирани решения</b> (чл. 22): не вземаме изцяло автоматизирани решения с правни или подобно значими последици за теб.</li>
   <li><b>Жалба:</b> до Комисията за защита на личните данни, София 1592, бул. „Проф. Цветан Лазаров“ 2, <a href="https://www.cpdp.bg">cpdp.bg</a>.</li>
@@ -143,7 +144,7 @@
   <li>Знаците за изтриване: 180 дни. Броенето на началната страница: 24 месеца. Тренировките в Doctore: до 24 часа. IP адресът при свързване с треньор: 1 час.</li>
   <li>Списъкът за чакане: докато не те поканим и не направиш профил или докато не поискаш изтриване, най-много 24 месеца.</li>
   <li>Известията: докато не ги изключиш или браузърът не обяви адреса за невалиден.</li>
-  <li>Резервни копия: в момента сървърът няма автоматични резервни копия, затова изтритото не остава в архив. Ако това се промени, тук ще пише колко дълго се пазят.</li>
+  <li>Резервни копия: седмично копие на базата, всяко се пази 90 дни. Изтритото изчезва от базата веднага, а от копията, когато изтекат, най-много след 90 дни. Копията служат само за възстановяване след авария. Ако някога се наложи да върнем копие, изтритото след него се изтрива отново.</li>
 </ul>
 
 <h2>10. Възраст и здраве</h2>
@@ -206,6 +207,7 @@
   <li><b>On your device</b> (IndexedDB, localStorage, sessionStorage), so the app works offline.</li>
   <li><b>Supabase:</b> the database and sign-in. The servers are in the EU (AWS eu-west-1, Ireland). Each of your records is accessible only to you, enforced in the database itself. Supabase support from the US and Singapore works under the EU Standard Contractual Clauses. The server functions for the calendar, the AI connection, notifications and account deletion may run on Supabase's global network.</li>
   <li><b>Cloudflare</b> (Cloudflare, Inc., USA): serves the files of fortivs.app. Like any web server it sees your IP address when the page loads and keeps technical logs for security. Cloudflare takes part in the EU-U.S. Data Privacy Framework.</li>
+  <li><b>Database backup</b>: once a week the whole database is copied to a private Cloudflare R2 store located in the EU. Each copy is kept for 90 days and then deleted automatically. The copy is made by an automated job in GitHub Actions (GitHub, Inc., USA): the data passes through GitHub's server only while the copy is made and does not stay there.</li>
   <li><b>GitHub Pages</b> (GitHub, Inc., USA): the old address vank0.github.io, which only forwards to fortivs.app until 9 January 2027. GitHub logs the IP address for security and takes part in the EU-U.S. Data Privacy Framework.</li>
 </ul>
 
@@ -241,7 +243,7 @@
 <ul>
   <li><b>Access and portability</b> (Art. 15 and 20): Settings → Privacy → "Export all my data" downloads one JSON file with everything.</li>
   <li><b>Correction</b> (Art. 16): everything can be edited in the app.</li>
-  <li><b>Erasure</b> (Art. 17): a single record is deleted at once. For syncing between devices only a technical mark with an identifier and a time remains, and it disappears after 180 days. Settings → Privacy → "Delete account and all data" removes at once the account, all records, the deletion marks, the AI connections and the data on the device.</li>
+  <li><b>Erasure</b> (Art. 17): a single record is deleted at once. For syncing between devices only a technical mark with an identifier and a time remains, and it disappears after 180 days. Settings → Privacy → "Delete account and all data" removes at once the account, all records, the deletion marks, the AI connections and the data on the device. In the backups the data stays until they expire (section 9).</li>
   <li><b>Restriction, objection and withdrawing consent</b> (Art. 18, 21 and 7): in Settings or by email to us.</li>
   <li><b>Automated decisions</b> (Art. 22): we make no solely automated decisions with legal or similarly significant effects on you.</li>
   <li><b>Complaints:</b> to the Bulgarian Commission for Personal Data Protection, 2 Prof. Tsvetan Lazarov Blvd., Sofia 1592, <a href="https://www.cpdp.bg">cpdp.bg</a>, or the authority where you live.</li>
@@ -253,7 +255,7 @@
   <li>Deletion marks: 180 days. Home-page counting: 24 months. Workouts in Doctore: up to 24 hours. The IP address when connecting to a coach: 1 hour.</li>
   <li>The waiting list: until we invite you and you make a profile, or until you ask for deletion, at most 24 months.</li>
   <li>Notifications: until you turn them off or the browser reports the address as invalid.</li>
-  <li>Backups: the server has no automatic backups at the moment, so deleted data does not stay in an archive. If that changes, this page will say how long they are kept.</li>
+  <li>Backups: a weekly copy of the database, each kept for 90 days. Deleted data leaves the database at once and the copies when they expire, at most after 90 days. The copies are used only to recover from a failure. If we ever restore one, whatever was deleted after it is deleted again.</li>
 </ul>
 
 <h2>10. Age and health</h2>
