@@ -32,7 +32,7 @@
  * the chain was. The page pings for this number before sending, so the answer
  * is "your device is running an older version" instead of silence.
  */
-const PUSH_SW_VERSION = 5;
+const PUSH_SW_VERSION = 6;
 
 const PUSH_COPY = {
   en: {
@@ -123,8 +123,13 @@ self.addEventListener("push", (event) => {
       const kind = pushKind(event);
       const coach = COACH_KINDS.includes(kind);
       const copy = PUSH_COPY[await pushLocale()][kind];
-      const clientList = forKind(ownWindows(await self.clients.matchAll({ type: "window", includeUncontrolled: true })), coach);
-      const visible = clientList.some((c) => c.visibilityState === "visible");
+      let visible = false;
+      try {
+        const clientList = forKind(ownWindows(await self.clients.matchAll({ type: "window", includeUncontrolled: true })), coach);
+        visible = clientList.some((c) => c.visibilityState === "visible");
+      } catch {
+        /* never let a client-list error abort showNotification (iOS 3-strike revoke rule) */
+      }
       // ALWAYS show something. The old code returned silently when a window was
       // visible, on the reasoning that a notification for something you are
       // looking at is noise — but the subscription promised `userVisibleOnly`,
@@ -132,7 +137,7 @@ self.addEventListener("push", (event) => {
       // updated in the background", which is strictly worse than the real
       // notification. Silent instead: it lands in the tray without buzzing a
       // phone whose owner is already looking at the timer.
-      await self.registration.showNotification(copy.title, {
+      const opts = {
         body: copy.body,
         // Per kind. One shared tag made a plan reminder REPLACE a live rest
         // alert on the lock screen, and each kind wants its own
@@ -145,11 +150,21 @@ self.addEventListener("push", (event) => {
         silent: visible && kind !== "test",
         // a call or a pulse alarm stays until the trainer looks, and buzzes like one
         requireInteraction: coach,
-        vibrate: coach ? [300, 120, 300, 120, 600] : undefined,
         icon: coach ? "coach-192.png" : "icon-192.png",
         badge: coach ? "coach-192.png" : "icon-192.png",
         data: { url: PUSH_URL[kind] || "./#/client", kind },
-      });
+      };
+      if (coach) opts.vibrate = [300, 120, 300, 120, 600];
+      try {
+        await self.registration.showNotification(copy.title, opts);
+      } catch {
+        // WebKit revokes the subscription after ~3 pushes that fail to display.
+        // Fall back to the minimal options if any optional field is rejected.
+        await self.registration.showNotification(copy.title, {
+          body: copy.body,
+          data: opts.data,
+        });
+      }
     })(),
   );
 });
