@@ -1,0 +1,4 @@
+# The apps stay out of Google (public-site concept: X-Robots-Tag, not robots.txt,
+# so Google can still read the noindex). The public site is fortivs.app.
+/*
+  X-Robots-Tag: noindex

@@ -1,0 +1,1 @@
+import{m as e}from"./react-DvwvPLTh.js";import{Ct as t}from"./fortivs-asVA9C_V.js";import{t as n}from"./dexie-B1Do_ZTA.js";import{t as r}from"./db-DAc8JgKM.js";import{s as i}from"./accounts-DdeRlIhZ.js";var a=e();function o(e){let o=i(),s=n(()=>o?r.accounts.get(o):void 0,[o]);return(0,a.jsx)(t,{...e,gender:e.gender??(s?.sex===`female`?`female`:`male`)})}export{o as t};
