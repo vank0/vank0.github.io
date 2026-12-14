@@ -14,6 +14,9 @@
  * so the strings are duplicated for the two shipped locales and chosen from the
  * tag the client stored at subscribe time.
  *
+ * One kind names things: `todo` (a habit, supplement or medicine at its hour)
+ * carries ids, and the names are this device's own list (todoBody below).
+ *
  * The copy is therefore PARAMETER-FREE by construction. Naming the routine
  * would mean either sending it (which the encryption makes safe but the privacy
  * rule declines) or two raw IndexedDB reads from a file no type-checker covers,
@@ -32,7 +35,7 @@
  * the chain was. The page pings for this number before sending, so the answer
  * is "your device is running an older version" instead of silence.
  */
-const PUSH_SW_VERSION = 6;
+const PUSH_SW_VERSION = 7;
 
 const PUSH_COPY = {
   en: {
@@ -44,6 +47,7 @@ const PUSH_COPY = {
     test: { title: "Notifications are working", body: "This is what a rest alert will look like." },
     call: { title: "You are being called", body: "An athlete is calling you. Open the board." },
     alarm: { title: "Pulse alarm", body: "An athlete's pulse is very high. Open the board." },
+    todo: { title: "It's time", body: "Something you asked to be reminded of." },
   },
   bg: {
     rest: { title: "Почивката свърши", body: "Следваща серия." },
@@ -54,6 +58,7 @@ const PUSH_COPY = {
     test: { title: "Известията работят", body: "Така ще изглежда сигналът за края на почивката." },
     call: { title: "Викат те", body: "Трениращ те вика. Отвори таблото." },
     alarm: { title: "Тревога за пулс", body: "Пулсът на трениращ е много висок. Отвори таблото." },
+    todo: { title: "Време е", body: "За нещо, за което искаше напомняне." },
   },
 };
 
@@ -66,6 +71,7 @@ const PUSH_URL = {
   desk: "./#/client",
   bed: "./#/client",
   test: "./#/client",
+  todo: "./#/client/habits", // only doses in it: the pill box
   call: "./coach.html",
   alarm: "./coach.html",
 };
@@ -105,6 +111,39 @@ async function pushLocale() {
   }
 }
 
+/** What a reminder is for, when this device has no name for it (a new phone, or
+ *  the box is closed). A medicine is never named: anyone can read a lock screen. */
+const TODO_WORDS = {
+  en: { habit: "A habit", dose: "Something from the pill box", med: "A medicine" },
+  bg: { habit: "Навик", dose: "Нещо от кутията", med: "Лекарство" },
+};
+const isDose = (id) => id.includes("#");
+
+/** The ids in a `todo` push: a habit's id, or a dose key ("…#d", "…#1"). */
+function todoIds(event) {
+  try {
+    const ids = event.data.json().ids;
+    return Array.isArray(ids) ? ids.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** "Water · Magnesium · A medicine", from the id → name list the app keeps in
+ *  the cache (shared/lib/reminders.ts; `true` = a medicine). */
+async function todoBody(ids, locale) {
+  let names = {};
+  try {
+    const res = await (await caches.open("fortivs-push-prefs")).match("names");
+    if (res) names = (await res.json()) || {};
+  } catch {
+    /* no list: the plain words */
+  }
+  const w = TODO_WORDS[locale];
+  const named = ids.map((id) => (names[id] === true ? w.med : typeof names[id] === "string" ? names[id] : isDose(id) ? w.dose : w.habit));
+  return [...new Set(named)].join(" · ");
+}
+
 /** The kind, from the encrypted payload. Defaults to `rest` so a push from an
  *  older sender (or a malformed body) still says something true — that was the
  *  only kind before payloads existed. */
@@ -122,7 +161,10 @@ self.addEventListener("push", (event) => {
     (async () => {
       const kind = pushKind(event);
       const coach = COACH_KINDS.includes(kind);
-      const copy = PUSH_COPY[await pushLocale()][kind];
+      const locale = await pushLocale();
+      const ids = kind === "todo" ? todoIds(event) : [];
+      const copy = { ...PUSH_COPY[locale][kind] };
+      if (ids.length) copy.body = await todoBody(ids, locale);
       let visible = false;
       try {
         const clientList = forKind(ownWindows(await self.clients.matchAll({ type: "window", includeUncontrolled: true })), coach);
@@ -142,7 +184,8 @@ self.addEventListener("push", (event) => {
         // Per kind. One shared tag made a plan reminder REPLACE a live rest
         // alert on the lock screen, and each kind wants its own
         // replace-the-previous behaviour anyway.
-        tag: `fortivs-${kind}`,
+        // Reminders: per thing, so the 8:30 leaves an unread 8:00 where it is.
+        tag: `fortivs-${[kind, ...ids].join("-")}`,
         renotify: !visible,
         // A test is the one push whose whole purpose is to be noticed, and it is
         // sent from a screen the user is looking at — the exact case the silent
@@ -152,7 +195,7 @@ self.addEventListener("push", (event) => {
         requireInteraction: coach,
         icon: coach ? "coach-192.png" : "icon-192.png",
         badge: coach ? "coach-192.png" : "icon-192.png",
-        data: { url: PUSH_URL[kind] || "./#/client", kind },
+        data: { url: ids.length && ids.every(isDose) ? "./#/client/nutrition?tab=supplements" : PUSH_URL[kind] || "./#/client", kind },
       };
       if (coach) opts.vibrate = [300, 120, 300, 120, 600];
       try {
