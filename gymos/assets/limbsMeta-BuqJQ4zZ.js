@@ -1,0 +1,1 @@
+import{_a as e,ua as t}from"./fortivs-BVLVFCDt.js";import{t as n}from"./exercises.limbs-BDiZP7nG.js";function r(t){return t?n[t.id]||(t.isCustom?t.laterality===`alternating`?{can:`either`,mode:`alt`}:t.laterality===`unilateral`||e(t.name??``)?{can:`single`,mode:`seq`}:null:null):null}function i(e,n){let i=r(e??{id:n});return i?{meta:i,word:t(e??{})}:null}export{i as n,r as t};

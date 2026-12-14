@@ -1,0 +1,1 @@
+import{Qn as e,Rt as t}from"./fortivs-BVLVFCDt.js";import{o as n}from"./plannedWorkoutsDb-COK6OZob.js";import{t as r}from"./useStartWorkout-CO-8ZPrT.js";function i(){let i=e(),a=r();return{start:e=>a(async()=>{let r=await n(e);return r.ok?r.sessionId:(t({variant:`error`,message:i(`sched.routineGone`,`That routine was deleted.`)}),null)})}}export{i as t};
