@@ -1,0 +1,1 @@
+import{m as e}from"./react-DvwvPLTh.js";import{ct as t,gs as n}from"./fortivs-DVPePXsU.js";import{t as r}from"./History-DSGD9YbJ.js";var i=e();function a(){let e=n();return(0,i.jsxs)(`div`,{children:[(0,i.jsx)(t,{title:e(`nav.plan`,`Plan`)}),(0,i.jsx)(r,{embedded:!0,part:`plan`})]})}export{a as default};
