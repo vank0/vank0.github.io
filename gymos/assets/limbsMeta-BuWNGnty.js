@@ -1,1 +1,0 @@
-import{Ui as e,Xi as t}from"./fortivs-jPccjoGs.js";import{t as n}from"./exercises.limbs-BDiZP7nG.js";function r(e){return e?n[e.id]||(e.isCustom?e.laterality===`alternating`?{can:`either`,mode:`alt`}:e.laterality===`unilateral`||t(e.name??``)?{can:`single`,mode:`seq`}:null:null):null}function i(t,n){let i=r(t??{id:n});return i?{meta:i,word:e(t??{})}:null}export{i as n,r as t};
