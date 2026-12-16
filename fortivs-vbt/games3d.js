@@ -1069,7 +1069,7 @@ const bar = {
     this.reps.push(mcv); this.lastRep = this.t;
     const pts = Math.round(mcv * 100);
     this.score += pts;
-    const bestV = Math.max(...this.reps), loss = 1 - mcv / bestV;
+    const bestV = Math.max(...this.reps.slice(0, 3)), loss = 1 - mcv / bestV;   // the app's rule: fastest of reps 1–3 vs this one
     beep(500 + mcv * 400, 0.12, 'triangle', 0.1);
     toast(`${mcv.toFixed(2)} m/s`, mcv >= bestV * 0.9 ? '#4ade80' : '#fbbf24', 0.9);
     this.drawScreen();

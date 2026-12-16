@@ -717,12 +717,13 @@
                 <div id="bmLossBox"><dt>Загуба на скорост</dt><dd><span id="bmLoss">—</span><small>%</small></dd></div>
               </dl>
               <ul class="zones" aria-label="Зони по средна скорост, в цветовете на дисковете">
-                <li><i class="plate" style="--c:#d7263d"></i>Максимална сила<span>под 0.50</span></li>
-                <li><i class="plate" style="--c:#1f5bd8"></i>Ускоряваща сила<span>0.50–0.75</span></li>
-                <li><i class="plate" style="--c:#f2c230"></i>Сила-скорост<span>0.75–1.00</span></li>
-                <li><i class="plate" style="--c:#2fa84f"></i>Скорост-сила<span>1.00–1.30</span></li>
-                <li><i class="plate" style="--c:#eef1f5"></i>Скорост<span>над 1.30</span></li>
+                <li><i class="plate" style="--c:#d7263d"></i>Много тежко<span>под 0,50</span></li>
+                <li><i class="plate" style="--c:#1f5bd8"></i>Тежко<span>0,50–0,75</span></li>
+                <li><i class="plate" style="--c:#f2c230"></i>Средно<span>0,75–1,00</span></li>
+                <li><i class="plate" style="--c:#2fa84f"></i>Леко<span>1,00–1,30</span></li>
+                <li><i class="plate" style="--c:#eef1f5"></i>Много леко<span>над 1,30</span></li>
               </ul>
+              <p class="sub">Груб ориентир, и то само за клек с щанга на гърба: при друго упражнение същата скорост значи друго натоварване.</p>
               <div class="row-between">
                 <label class="check-lbl">Спри при загуба <input id="bmStop" type="number" min="5" max="60" step="5" value="20" aria-label="Праг на загуба на скорост, процента" /> %</label>
                 <div class="controls">
@@ -5988,13 +5989,15 @@
     // =========================================================================
     const ZONES = [
       // k = edge on the light screen, where a white or yellow plate would vanish
-      { hi: 0.5, c: '#d7263d', k: '#a8162b', n: 'Максимална сила' },
-      { hi: 0.75, c: '#2e6bea', k: '#1d4fbf', n: 'Ускоряваща сила' },
-      { hi: 1.0, c: '#f2c230', k: '#a67c00', n: 'Сила-скорост' },
-      { hi: 1.3, c: '#2fa84f', k: '#1d7a37', n: 'Скорост-сила' },
-      { hi: 99, c: '#eef1f5', k: '#7d889c', n: 'Скорост' }
+      // neutral names (owner, 2026-12-16 arbitration): the bands are a rough guide for the back squat only
+      { hi: 0.5, c: '#d7263d', k: '#a8162b', n: 'Много тежко' },
+      { hi: 0.75, c: '#2e6bea', k: '#1d4fbf', n: 'Тежко' },
+      { hi: 1.0, c: '#f2c230', k: '#a67c00', n: 'Средно' },
+      { hi: 1.3, c: '#2fa84f', k: '#1d7a37', n: 'Леко' },
+      { hi: 99, c: '#eef1f5', k: '#7d889c', n: 'Много леко' }
     ];
     const zoneOf = v => ZONES.find(z => v < z.hi);
+    const v2 = v => v.toFixed(2).replace('.', ',');
     const GOLDEN = Math.PI * (3 - Math.sqrt(5));
     const VMAX = 1.6;          // m/s at the outer ring
     const V_START = 0.12;      // m/s: a concentric phase begins above this…
@@ -6043,22 +6046,32 @@
         const vs = c.pts.map(p => p.v);
         const peak = Math.max(...vs);
         const mean = vs.reduce((a, b) => a + b, 0) / vs.length;
-        this.reps.push({ peak, mean, rom, dur, prof: resample(c.pts, dur, peak), born: performance.now() });
+        // mean PROPULSIVE velocity, as in the app (vbtTrack liftSpeeds): up to where the bar slows faster than gravity
+        const pk = vs.indexOf(peak), P = c.pts;
+        let end = P.length;
+        for (let i = Math.max(1, pk); i < P.length - 1; i++) if ((P[i + 1].v - P[i - 1].v) / ((P[i + 1].t - P[i - 1].t) / 1000) < -9.81) { end = i + 1; break; }
+        const mpv = vs.slice(0, end).reduce((a, b) => a + b, 0) / end;
+        this.reps.push({ peak, mean, mpv, rom, dur, prof: resample(c.pts, dur, peak), born: performance.now() });
         this.stats(true);
       },
-      lossPct() {
-        const n = this.reps.length;
-        if (n < 2) return null;
-        const best = Math.max(...this.reps.map(r => r.mean));
-        return Math.max(0, (best - this.reps[n - 1].mean) / best * 100);
+      // the app's rule (vbtTrack velocityLoss, 2026-12-16): the fastest of reps 1–3 against the last, by MPV
+      lossPct(n = this.reps.length) {
+        if (n < 3) return null;
+        const ref = Math.max(...this.reps.slice(0, 3).map(r => r.mpv));
+        return Math.max(0, (ref - this.reps[n - 1].mpv) / ref * 100);
+      },
+      // stop: two reps in a row past the limit (one slow rep is chance), or the last alone 10 past it
+      hot(lim) {
+        const l = this.lossPct(), p = Math.round(this.lossPct(this.reps.length - 1) ?? 0);   // whole %, as shown and as the app compares
+        return l != null && lim > 0 && ((Math.round(l) >= lim && p >= lim) || Math.round(l) >= lim + 10);
       },
       stats(bump) {
         const n = this.reps.length, last = this.reps[n - 1], loss = this.lossPct();
         $('bmReps').textContent = n;
-        $('bmMean').textContent = last ? last.mean.toFixed(2) : '—';
-        $('bmBest').textContent = n ? Math.max(...this.reps.map(r => r.mean)).toFixed(2) : '—';
+        $('bmMean').textContent = last ? v2(last.mean) : '—';
+        $('bmBest').textContent = n ? v2(Math.max(...this.reps.map(r => r.mean))) : '—';
         $('bmLoss').textContent = loss == null ? '—' : Math.round(loss);
-        const hot = loss != null && loss >= Number($('bmStop').value);
+        const hot = this.hot(Number($('bmStop').value));
         $('bmLossBox').classList.toggle('hot', hot);
         if (bump && workout) bloomToDevice(false);
         if (bump) for (const id of ['bmReps', 'bmMean']) {
@@ -6225,7 +6238,7 @@
 
       // core: live velocity while lifting, else the last rep's mean
       const last = bloom.reps[n - 1];
-      const loss = bloom.lossPct(), lossHot = loss != null && loss >= Number($('bmStop').value);
+      const loss = bloom.lossPct(), lossHot = bloom.hot(Number($('bmStop').value));
       const cg = ctx.createRadialGradient(cx - r0 * 0.35, cy - r0 * 0.35, 2, cx, cy, r0);
       cg.addColorStop(0, C.core0);
       cg.addColorStop(1, C.core1);
@@ -6270,7 +6283,7 @@
       const tip = $('bloomTip');
       if (hit < 0) { tip.hidden = true; return; }
       const rep = bloom.reps[hit];
-      tip.innerHTML = `<b>Повторение ${hit + 1}</b>Средна ${rep.mean.toFixed(2)} m/s<br>Връх ${rep.peak.toFixed(2)} m/s<br>Ход ${Math.round(rep.rom)} mm за ${(rep.dur / 1000).toFixed(2)} s<br>${zoneOf(rep.mean).n}`;
+      tip.innerHTML = `<b>Повторение ${hit + 1}</b>Средна ${v2(rep.mean)} m/s<br>Връх ${v2(rep.peak)} m/s<br>Ход ${Math.round(rep.rom)} mm за ${v2(rep.dur / 1000)} s<br>${zoneOf(rep.mean).n}`;
       tip.style.left = (e.clientX - r.left + 8) + 'px';
       tip.style.top = (e.clientY - r.top + 8) + 'px';
       tip.hidden = false;
