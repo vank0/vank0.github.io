@@ -2,3 +2,9 @@
 # so Google can still read the noindex). The public site is fortivs.app.
 /*
   X-Robots-Tag: noindex
+
+# Doctore's silent sign-in page: only Doctore may frame it (apps/doctore/src/sso.ts).
+/sso
+  Content-Security-Policy: frame-ancestors https://doctore.fortivs.app
+/sso.html
+  Content-Security-Policy: frame-ancestors https://doctore.fortivs.app
