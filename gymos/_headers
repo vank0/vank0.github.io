@@ -2,9 +2,17 @@
 # so Google can still read the noindex). The public site is fortivs.app.
 /*
   X-Robots-Tag: noindex
+  # Security audit 2026-12-19: no framing by other sites (clickjacking of the AI consent screen),
+  # no plugins, no <base> hijack. Scripts are not restricted yet: a full CSP goes Report-Only first.
+  Content-Security-Policy: frame-ancestors 'self'; object-src 'none'; base-uri 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
 
 # Doctore's silent sign-in page: only Doctore may frame it (apps/doctore/src/sso.ts).
+# ("! " drops the /* value first: two CSP headers would both apply, and 'self' would block Doctore.)
 /sso
-  Content-Security-Policy: frame-ancestors https://doctore.fortivs.app
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors https://doctore.fortivs.app; object-src 'none'; base-uri 'self'
 /sso.html
-  Content-Security-Policy: frame-ancestors https://doctore.fortivs.app
+  ! Content-Security-Policy
+  Content-Security-Policy: frame-ancestors https://doctore.fortivs.app; object-src 'none'; base-uri 'self'

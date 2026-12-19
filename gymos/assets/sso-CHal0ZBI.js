@@ -1,0 +1,1 @@
+import"./modulepreload-polyfill-P2Xu9kJm.js";import{Si as e,Yr as t,Zr as n}from"./fortivs-BoGqZNUZ.js";async function r(){let r=null;try{let{data:t}=await e.auth.getSession();t.session&&(r=await n(`doctore`))}catch{r=null}window.parent.postMessage({fortivs:`handoff`,h:r},t.doctore)}window.parent!==window&&r();
