@@ -1,20 +1,119 @@
 <!doctype html>
 <html lang="bg">
-  <head>
-    <meta charset="UTF-8" />
-    <!-- Doctore's silent sign-in (apps/doctore/src/sso.ts): a hidden frame on doctore.fortivs.app asks
-         "signed in here?" and gets a one-time handoff id, or nothing. No UI, no app, no IndexedDB. -->
-    <meta name="robots" content="noindex" />
-    <meta name="referrer" content="no-referrer" />
-    <title>FORTIVS</title>
-    <script type="module" crossorigin src="./assets/sso-CHal0ZBI.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-P2Xu9kJm.js">
-    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-hePW80VL.js">
-    <link rel="modulepreload" crossorigin href="./assets/react-DvwvPLTh.js">
-    <link rel="modulepreload" crossorigin href="./assets/supabase-yzzQaWCA.js">
-    <link rel="modulepreload" crossorigin href="./assets/fortivs-BoGqZNUZ.js">
-    <link rel="stylesheet" crossorigin href="./assets/fortivs-BYJFwFXb.css">
-  <link rel="manifest" href="./manifest.webmanifest"></head>
-  <body>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FORTIVS</title>
+<!--
+  The old address (vank0.github.io/gymos/ and /doctore/) after its retirement (owner, 2026-12-19:
+  the origin is shared with the owner's other Pages apps, so a session token kept here is readable by
+  all of them). Published ONCE into the Pages repo by hand (HANDOFF 2026-12-19), with
+  https://fmymgxkkjtqxytnzkahv.supabase.co / sb_publishable_TX8wNpsi3Q0CG1Fr2ucExQ_7lcgQ05A filled in from apps/fortivs/.env.local (both public).
+  1. drops this app's workers and caches (only ours: the origin holds other apps);
+  2. revokes the session kept here and removes it;
+  3. unsent changes (an outbox row in the old database) are offered as a backup file the new
+     address imports (Settings → Import); nothing here is deleted;
+  4. otherwise forwards to the same page on gladiator.fortivs.app.
+-->
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;background:#1c2130;color:#eef2ff;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}
+  main{max-width:400px}
+  h1{font-size:26px;margin:0 0 8px}
+  p{color:#c3cbe0;margin:0 0 24px}
+  button,a.btn{display:block;width:100%;box-sizing:border-box;min-height:48px;border:0;border-radius:12px;font:600 16px system-ui,sans-serif;text-align:center;text-decoration:none;padding:12px;margin:0 0 12px;cursor:pointer}
+  button{background:#4f5fd6;color:#fff}
+  a.btn{background:#2a3147;color:#eef2ff}
+</style>
+</head>
+<body>
+<main id="m" hidden>
+  <h1 id="t"></h1>
+  <p id="p"></p>
+  <button id="dl" type="button"></button>
+  <a id="go" class="btn"></a>
+</main>
+<noscript>FORTIVS: <a href="https://gladiator.fortivs.app/" style="color:#a8b2d1">gladiator.fortivs.app</a></noscript>
+<script>
+(async () => {
+  const NEW = "https://gladiator.fortivs.app";
+  const SUPA = "https://fmymgxkkjtqxytnzkahv.supabase.co", KEY = "sb_publishable_TX8wNpsi3Q0CG1Fr2ucExQ_7lcgQ05A";
+  const target = NEW + location.pathname.replace(/^\/gymos(?=\/)/, "") + location.search + location.hash;
+  const en = (() => { try { return /^en/.test(localStorage.getItem("fortivs.locale.v1") || localStorage.getItem("gymlog.locale.v1") || ""); } catch { return false; } })();
+  const ours = (s) => /\/(gymos|doctore)\//.test(s) || /^(fortivs|gymlog|gymos)/.test(s);
+
+  // 1. Only this app's workers and caches: the same origin holds the owner's other apps.
+  try {
+    for (const r of (await navigator.serviceWorker?.getRegistrations()) ?? []) if (ours(r.scope)) await r.unregister();
+    for (const k of (await caches?.keys()) ?? []) if (ours(k)) await caches.delete(k);
+  } catch {}
+
+  // 2. Unsent changes in the old database ("fortivs"; "gymlog" before 2026-12-12). Opening a name
+  //    that does not exist would create it: the upgrade is aborted instead.
+  const open = (name) => new Promise((res) => {
+    let rq;
+    try { rq = indexedDB.open(name); } catch { return res(null); }
+    rq.onupgradeneeded = () => rq.transaction.abort();
+    rq.onerror = () => res(null);
+    rq.onblocked = () => res(null);
+    rq.onsuccess = () => res(rq.result);
+  });
+  const req = (r) => new Promise((res) => { r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+  const dbs = (await Promise.all(["fortivs", "gymlog"].map(open))).filter(Boolean);
+  let pending = 0;
+  for (const d of dbs) if (d.objectStoreNames.contains("syncOutbox")) pending += (await req(d.transaction("syncOutbox").objectStore("syncOutbox").count())) || 0;
+
+  // 3. The session kept here: refresh it (a stolen, already-used token fails, and its reuse ends the
+  //    whole session on the server), sign that session out, and forget it.
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (!/^sb-.+-auth-token$/.test(k || "")) continue;
+    try {
+      const s = JSON.parse(localStorage.getItem(k));
+      const r = await fetch(SUPA + "/auth/v1/token?grant_type=refresh_token", {
+        method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: s.refresh_token }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        await fetch(SUPA + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + j.access_token } });
+      }
+    } catch {}
+    localStorage.removeItem(k);
+  }
+
+  if (!pending) { dbs.forEach((d) => d.close()); location.replace(target); return; }
+
+  // 4. Unsent changes: the whole old database as a FORTIVS backup (the format of exportBackup in
+  //    shared/lib/share.ts); the import keeps any row that is newer on the new address.
+  const T = en
+    ? { t: "We've moved", p: pending === 1 ? "1 change here never reached the server." : "{n} changes here never reached the server.", q: " Download them, then open them in the new app: Settings → Import.", dl: "Download the changes", go: "Open gladiator.fortivs.app" }
+    : { t: "Преместихме се", p: pending === 1 ? "1 промяна тук не стигна до сървъра." : "{n} промени тук не стигнаха до сървъра.", q: " Свали ги и ги отвори в новото приложение: Настройки → Импорт.", dl: "Свали промените", go: "Отвори gladiator.fortivs.app" };
+  document.documentElement.lang = en ? "en" : "bg";
+  document.getElementById("t").textContent = T.t;
+  document.getElementById("p").textContent = T.p.replace("{n}", String(pending)) + T.q;
+  document.getElementById("dl").textContent = T.dl;
+  const go = document.getElementById("go");
+  go.textContent = T.go;
+  go.href = target;
+  document.getElementById("dl").onclick = async () => {
+    const data = {};
+    for (const d of dbs) {
+      for (const s of d.objectStoreNames) {
+        if (s === "syncOutbox" || s === "bodyPhotos") continue; // the queue itself; photos are blobs
+        let rows = (await req(d.transaction(s).objectStore(s).getAll())) || [];
+        if (s === "exercises") rows = rows.filter((e) => e && e.isCustom); // the catalogue reseeds itself
+        data[s] = (data[s] || []).concat(rows);
+      }
+    }
+    const blob = new Blob([JSON.stringify({ app: "fortivs", v: 1, kind: "backup", data })], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "fortivs-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+  };
+  document.getElementById("m").hidden = false;
+})();
+</script>
+</body>
 </html>

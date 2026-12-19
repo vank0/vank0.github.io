@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-hePW80VL.js";import{v as t}from"./react-DvwvPLTh.js";var n=e(t(),1),r=(0,n.createContext)(!1),i=()=>(0,n.useContext)(r);export{i as n,r as t};

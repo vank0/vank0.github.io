@@ -1,1 +1,0 @@
-var e=e=>e.discipline??`strength`;function t(e){return e===`cardio`?`cardio`:e===`stretch`?`stretch`:`dumbbell`}export{e as n,t};

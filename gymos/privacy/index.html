@@ -2,276 +2,118 @@
 <html lang="bg">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Политика за поверителност · FORTIVS</title>
-<meta name="description" content="Какви данни обработва FORTIVS Gladiator и Doctore, защо, къде и какви са правата ти.">
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="alternate" hreflang="en" href="#en">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FORTIVS</title>
 <!--
-  Static on purpose: Google's OAuth consent screen and the app link here, and it must read without
-  JavaScript, the service worker (kept out of its fallback in vite.config.ts) or an account.
-  Keep it in step with the code: docs/team/legal/privacy-policy-audit-2026-12-03.md lists where each
-  claim comes from. The English half below says the same as the Bulgarian one.
+  The old address (vank0.github.io/gymos/ and /doctore/) after its retirement (owner, 2026-12-19:
+  the origin is shared with the owner's other Pages apps, so a session token kept here is readable by
+  all of them). Published ONCE into the Pages repo by hand (HANDOFF 2026-12-19), with
+  https://fmymgxkkjtqxytnzkahv.supabase.co / sb_publishable_TX8wNpsi3Q0CG1Fr2ucExQ_7lcgQ05A filled in from apps/fortivs/.env.local (both public).
+  1. drops this app's workers and caches (only ours: the origin holds other apps);
+  2. revokes the session kept here and removes it;
+  3. unsent changes (an outbox row in the old database) are offered as a backup file the new
+     address imports (Settings → Import); nothing here is deleted;
+  4. otherwise forwards to the same page on gladiator.fortivs.app.
 -->
 <style>
-  :root { color-scheme: light dark; --bg: #eef1f6; --ink: #1b2030; --dim: #4a5168; --line: #d3d8e3; --accent: #4a2fd6; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #12141d; --ink: #e9ebf3; --dim: #a6acbf; --line: #2a2e3d; --accent: #b3a6ff; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 46rem; margin: 0 auto; padding: 24px 20px 64px; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-  .mark { font-weight: 800; letter-spacing: .08em; text-decoration: none; color: var(--ink); }
-  nav a, a { color: var(--accent); }
-  nav { display: flex; gap: 16px; }
-  nav a { display: inline-block; padding: 10px 2px; }
-  h1 { font-size: 2rem; line-height: 1.2; margin: 32px 0 4px; }
-  h2 { font-size: 1.25rem; line-height: 1.3; margin: 36px 0 8px; }
-  h3 { font-size: 1rem; margin: 20px 0 4px; }
-  .when { color: var(--dim); margin: 0 0 20px; }
-  .lead { font-size: 1.0625rem; }
-  ul { padding-left: 1.25rem; }
-  li { margin: 4px 0; }
-  li ul { margin: 4px 0; }
-  section + section { margin-top: 64px; padding-top: 8px; border-top: 1px solid var(--line); }
-  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dim); }
+  body{font:16px/1.5 system-ui,sans-serif;background:#1c2130;color:#eef2ff;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}
+  main{max-width:400px}
+  h1{font-size:26px;margin:0 0 8px}
+  p{color:#c3cbe0;margin:0 0 24px}
+  button,a.btn{display:block;width:100%;box-sizing:border-box;min-height:48px;border:0;border-radius:12px;font:600 16px system-ui,sans-serif;text-align:center;text-decoration:none;padding:12px;margin:0 0 12px;cursor:pointer}
+  button{background:#4f5fd6;color:#fff}
+  a.btn{background:#2a3147;color:#eef2ff}
 </style>
 </head>
 <body>
-<main>
-<header>
-  <a class="mark" href="../">FORTIVS</a>
-  <nav><a href="../terms/">Условия</a><a href="#en" hreflang="en" lang="en">English</a></nav>
-</header>
-
-<section id="bg" lang="bg">
-<h1>Политика за поверителност</h1>
-<p class="when">fortivs.app, Gladiator и Doctore · в сила от 16 декември 2026</p>
-
-<p class="lead">Накратко: данните ти служат само за да работи приложението. Не ги продаваме, няма реклами и няма проследяване. Здравните данни пазим само докато си съгласен, а всичко можеш да свалиш или изтриеш от Настройки → Поверителност.</p>
-
-<h2>1. Кой отговаря за данните</h2>
-<p>FORTIVS е публичният сайт fortivs.app, приложението за трениращи Gladiator и таблото за треньори Doctore на адрес gladiator.fortivs.app. То е личен проект на физическо лице в България, което е администратор на личните ти данни.</p>
-<p>За въпроси и искания за данните си пиши на <a href="mailto:privacy@fortivs.app">privacy@fortivs.app</a>. Отговаряме до един месец.</p>
-
-<h2>2. Какви данни обработваме</h2>
-<p>Само каквото сам въвеждаш, синхронизираш или изрично разрешиш.</p>
-<ul>
-  <li><b>Акаунт:</b> имейл адрес. При вход с Google и името и профилната ти снимка.</li>
-  <li><b>Тренировки и планове:</b> упражнения, серии, тежести, повторения, RPE и RIR, скорост на щангата, продължителност, бележки, рутини, програми, планирани тренировки и техните места.</li>
-  <li><b>Здравни данни</b> (специална категория по чл. 9 от GDPR):
-    <ul>
-      <li>тяло: тегло, ръст, обиколки, телесни мазнини, биоимпеданс, кръвно налягане, пулс в покой, сила на захвата и лабораторни резултати, които си въвел;</li>
-      <li>снимки на прогреса: пазят се на устройството ти, а в облака (частно хранилище в ЕС) само ако при първата снимка избереш „Телефонът и облакът“. Местоположението и моделът на телефона се махат, лицето може да се отреже още на телефона. Виждаш ги само ти: нито треньор, нито свързано AI приложение. Изключиш ли облака в Настройки, копието там се изтрива. При включен Сейф (раздел по-долу) копието в облака е криптирано;</li>
-      <li>здравен профил: прием на лекарства за кръвно, висока кръвна захар в миналото, фамилна обремененост, тютюнопушене, хранителни алергии и непоносимости;</li>
-      <li>менструален цикъл;</li>
-      <li>ум, сън и възстановяване: сън, вечерни проверки, въпросниците WHO-5 и PSS-4, дишане, HRV, невроупражнения и сутрешна готовност;</li>
-      <li>добавки и лекарства, дозите и приемите им;</li>
-      <li>хранене, вода, кофеин, навици и гладуване.</li>
-    </ul>
-  </li>
-  <li><b>Религиозна традиция</b> (също специална категория): само ако сам избереш православни, ислямски или юдейски пости в режимите на хранене.</li>
-  <li><b>Пулс, сензори и местоположение:</b>
-    <ul>
-      <li>пулс от колан или часовник, телесен състав от кантар и скорост от VBT сензор, свързани по Bluetooth;</li>
-      <li>GPS маршрут при кардио навън, видим само за теб;</li>
-      <li>точно местоположение само при твое действие: място на планирана тренировка, изгрев и залез за режимите на хранене (закръглено) и разпознаване „Офис / Вкъщи“, което остава на устройството.</li>
-    </ul>
-  </li>
-  <li><b>Съобщения и известия:</b> съобщенията, които пишеш в приложението, и известията за събития в акаунта ти.</li>
-  <li><b>Настройки:</b> език, тема, единици, цветове и настройки за принтер. Синхронизират се, за да изглежда приложението еднакво на всичките ти устройства.</li>
-  <li><b>Без акаунт:</b> примерната тренировка остава само на устройството ти. Ако отвориш тренировка от код на треньор, името ти, по желание полът, възрастта и теглото ти, и текущата тренировка отиват на сървъра за живото споделяне, за най-много 24 часа.</li>
-  <li><b>Списък за чакане:</b> имейлът ти, списъкът, в който си се записал (Gladiator, VBT сензорът, треньори или зали), рекламният етикет, с който си дошъл, и датата.</li>
-</ul>
-<p>Не събираме контакти, рекламни идентификатори, местоположение във фонов режим или поведение в други приложения.</p>
-
-<h2>3. Защо и на какво основание</h2>
-<ul>
-  <li><b>Изпълнение на услугата</b> (чл. 6, ал. 1, б. „б“ от GDPR): акаунт, вход, синхронизация на тренировки, рутини, планове и настройки, съобщения, и поканата от списъка за чакане, която си поискал.</li>
-  <li><b>Изричното ти съгласие</b> (чл. 6, ал. 1, б. „а“ и чл. 9, ал. 2, б. „а“): всички здравни данни, религиозната традиция, местоположението, известията, живото споделяне с треньор, частният календар, камерата и свързаните AI приложения. Съгласието е доброволно и можеш да го оттеглиш по всяко време, без това да засяга обработката дотогава. Ум и Добавки се изключват от Настройки, AI приложенията от Настройки → Свързани AI приложения, а известията от Настройки → Известия.</li>
-  <li><b>Легитимен интерес</b> (чл. 6, ал. 1, б. „е“): сигурността на сървърите, защитата от ботове при вход с имейл и анонимното броене на сайта и витрината (раздел 6).</li>
-</ul>
-
-<h2>4. Къде се пазят данните</h2>
-<ul>
-  <li><b>На устройството ти</b> (IndexedDB, localStorage, sessionStorage), за да работи приложението и без интернет.</li>
-  <li><b>Supabase:</b> базата данни и входът. Сървърите са в ЕС (AWS eu-west-1, Ирландия). Всеки твой запис е достъпен само за теб, ограничено в самата база данни. Поддръжката на Supabase от САЩ и Сингапур работи по Стандартните договорни клаузи на ЕС. Функциите на сървъра за календар, AI връзка, известия и изтриване на акаунт може да се изпълняват в глобалната мрежа на Supabase.</li>
-  <li><b>Cloudflare</b> (Cloudflare, Inc., САЩ): сервира файловете на fortivs.app и gladiator.fortivs.app и брои посещенията на fortivs.app (раздел 6). Като всеки уеб сървър вижда IP адреса ти при зареждане и пази технически логове за сигурност. Cloudflare участва в EU-U.S. Data Privacy Framework.</li>
-  <li><b>Резервно копие на базата</b>: веднъж седмично цялата база данни се копира в частно хранилище на Cloudflare R2 с местоположение в ЕС. Всяко копие се пази 90 дни и после се изтрива само. Копието се прави от автоматична задача в GitHub Actions (GitHub, Inc., САЩ): данните минават през сървъра на GitHub само докато трае копирането и не остават там.</li>
-  <li><b>Сейф (по избор)</b>: ако го включиш в Настройки → Поверителност, телефонът криптира лабораторните резултати, кръвното налягане, биоимпеданса, снимките на прогреса, лекарствата и добавките с отметките за прием и цикъла, преди да ги изпрати. За Сейф, включен преди 14 декември 2026, лекарствата, добавките и цикълът влизат в него едва след като потвърдиш в приложението. Ключът е само на твоите устройства и в кода за възстановяване, който пазиш ти. Ако включиш „Отключвай с лице или пръст“, сървърът пази и копие на ключа, заключено с ключ за достъп (passkey), който е само в телефона ти и в акаунта ти в Apple или Google, заедно с номера на този ключ за достъп. Лицето и пръстът се проверяват от самия телефон: до нас стига само дали проверката е минала. Който има акаунта ти в Apple или Google и PIN кода на някое твое устройство, може да отвори Сейфа с това копие; изключиш ли го, копието се изтрива. Сървърът и резервните копия пазят само криптиран текст, който ние, Supabase и Cloudflare не можем да прочетем. Треньор и AI приложения не го виждат. Видими остават датата, видът и размерът на всеки запис, а за снимка и позата, както и кога си включил или изключил Сейфа. Лекарствата, добавките и цикълът пътуват като един документ за кутийката и по един за всеки месец с отметки, със закръглен размер: вижда се кога е обновен документ, но не и какво има в него. Ако си поискал напомняне за доза, сървърът пази минутата му и в кои дни е (всеки ден, избрани дни, дни с тренировка или без) под номер, който не казва за какво е. Напомнянето идва в тези дни, дори ако вече си я взел, защото сървърът не вижда отметките. Копията отпреди включването пазят старите данни до 90 дни. Защитата не помага, ако телефонът ти е пробит или кодът на приложението бъде подменен. Който влезе в акаунта ти, не може да прочете Сейфа, нито да го изключи без ключа, но може да го изтрие заедно с криптираното в него. Загубиш ли всички устройства и кода, тези данни се губят завинаги и ние не можем да ги върнем. Изключиш ли Сейфа, данните отново се пазят на сървъра некриптирани.</li>
-  <li><b>GitHub Pages</b> (GitHub, Inc., САЩ): старият адрес vank0.github.io, който до 9 януари 2027 само препраща към fortivs.app. GitHub записва IP адреса за сигурност и участва в EU-U.S. Data Privacy Framework.</li>
-</ul>
-
-<h2>5. Кой още получава данни</h2>
-<p>Само когато ползваш съответната функция.</p>
-<ul>
-  <li><b>Треньор в Doctore:</b> само когато натиснеш „Пусни“, приемеш код от треньор или си го запомнил. Треньорът вижда текущата тренировка, основни данни от профила и пулса на живо, но никога GPS маршрути, бележки или история. След края тренировката остава на таблото до 15 минути и се изтрива от сървъра до 24 часа. Запомнените треньори остават, докато не ги премахнеш. При опит за свързване IP адресът се пази до 1 час за защита от злоупотреби. Таблото на треньора няма акаунт, а само ключ на устройството.</li>
-  <li><b>Хората, с които си пишеш:</b> виждат съобщенията в общия ви разговор.</li>
-  <li><b>Свързани AI приложения</b> (MCP, например Claude или Gemini): само след като изрично одобриш връзката. Приложението получава достъп само за четене до тренировките, сериите, рекордите, рутините, плановете и основните телесни мерки. Никога до чужди данни, съобщения, цикъл, кръвно налягане, лабораторни резултати, биоимпеданс, лекарства или религиозна традиция, ограничено в самата база данни. Каквото прочете, AI доставчикът обработва по своите условия, често в САЩ.</li>
-  <li><b>Външни услуги, при твое действие:</b>
-    <ul>
-      <li><b>Cloudflare Turnstile:</b> когато поискаш линк за вход по имейл, Cloudflare проверява, че не си бот. Вижда IP адреса ти и данни за браузъра и устройството само за тази проверка и се задължава да не ги ползва за реклама.</li>
-      <li><b>Google:</b> вход с Google. Профилната снимка браузърът зарежда от Google.</li>
-      <li><b>OpenStreetMap Nominatim:</b> търсене на място за планирана тренировка. Вижда въведения текст и IP адреса ти.</li>
-      <li><b>Open-Meteo:</b> търсене на град за изгрев и залез. Вижда града и IP адреса ти.</li>
-      <li><b>Open Food Facts</b> (Франция): търсене на храна по баркод. Вижда само баркода и IP адреса ти, а самото сканиране става на устройството.</li>
-      <li><b>Orthocal, AlAdhan и Hebcal:</b> след като избереш православна, ислямска или юдейска традиция, устройството проверява датите на постите веднъж месечно. Съответната услуга вижда датата и IP адреса ти, а от това може да се досети за традицията ти.</li>
-      <li><b>Твоят календар:</b> само ако въведеш адрес на .ics календар. Сървърът го изтегля и го връща на браузъра, без да пази адреса или съдържанието. Устройството пази само кога си зает.</li>
-      <li><b>jsDelivr и Google Cloud Storage:</b> само ако включиш камерата за упражненията за очи, браузърът изтегля модела за разпознаване на лице. Двете услуги виждат IP адреса ти. Кадрите от камерата се обработват само на устройството и никога не се записват или изпращат.</li>
-      <li><b>YouTube</b> (youtube-nocookie.com): само ако сам добавиш YouTube клип към интервална тренировка. YouTube вижда IP адреса ти и пише данни в браузъра.</li>
-      <li><b>Услугите за известия</b> на Apple, Google, Mozilla и Microsoft: само ако включиш известията. Съобщението е криптирано и носи само кратък код, без здравни данни. На сървъра пазим адреса за доставка, ключовете, часовата зона и вида на браузъра.</li>
-    </ul>
-  </li>
-</ul>
-
-<h2>6. Броене на сайта и на витрината</h2>
-<p>Сайтът fortivs.app брои отворените страници и записванията в списъка. Витрината в приложението за хора без профил брои колко пъти е стигната всяка стъпка: отворена страница, стигнат раздел, натиснат бутон, започната и завършена примерна тренировка. Пазим само стъпката, мястото ѝ и рекламния етикет (utm_source, utm_campaign или c). Без име, имейл, IP адрес, браузър или идентификатор. Ако браузърът ти пита да не бъде следен (Do Not Track или Global Privacy Control), не се праща нищо. Записите стоят в Supabase в ЕС и се изтриват автоматично след 24 месеца.</p>
-<p>Сайтът fortivs.app (не и приложението) зарежда и Cloudflare Web Analytics, при същото условие: не и ако браузърът ти пита да не бъде следен. Скриптът не пише и не чете нищо в браузъра ти и не те разпознава между посещенията. Cloudflare вижда адреса на страницата, откъде идваш, държавата (по IP адреса), браузъра, вида устройство и колко бързо се е заредила страницата. На нас показва само сборове.</p>
-
-<h2>7. Бисквитки и хранилище в браузъра</h2>
-<p>Няма бисквитки за реклама или проследяване. Сайтът fortivs.app не пише нищо в браузъра ти. В приложението IndexedDB и localStorage пазят настройките и данните ти за работа без интернет. Рекламният етикет се чете веднъж от адреса и се маха от него, без да се пази.</p>
-
-<h2>8. Твоите права</h2>
-<ul>
-  <li><b>Достъп и преносимост</b> (чл. 15 и 20): Настройки → Поверителност → „Експорт на всички мои данни“ сваля един JSON файл с всичко.</li>
-  <li><b>Поправка</b> (чл. 16): всичко се редактира в приложението.</li>
-  <li><b>Изтриване</b> (чл. 17): отделен запис се изтрива веднага. За синхронизацията между устройствата остава само технически знак с идентификатор и час, който изчезва след 180 дни. Настройки → Поверителност → „Изтрий акаунта и всички данни“ премахва веднага акаунта, всички записи, знаците за изтриване, AI връзките и данните на устройството. В резервните копия данните остават, докато те изтекат (т. 9).</li>
-  <li><b>Ограничаване, възражение и оттегляне на съгласие</b> (чл. 18, 21 и 7): от Настройки или с имейл до нас.</li>
-  <li><b>Автоматизирани решения</b> (чл. 22): не вземаме изцяло автоматизирани решения с правни или подобно значими последици за теб.</li>
-  <li><b>Жалба:</b> до Комисията за защита на личните данни, София 1592, бул. „Проф. Цветан Лазаров“ 2, <a href="https://www.cpdp.bg">cpdp.bg</a>.</li>
-</ul>
-
-<h2>9. Колко дълго пазим данните</h2>
-<ul>
-  <li>Акаунтът и записите ти: докато акаунтът съществува. След изтриване изчезват веднага.</li>
-  <li>Знаците за изтриване: 180 дни. Броенето на сайта и витрината: 24 месеца. Тренировките в Doctore: до 24 часа. IP адресът при свързване с треньор: 1 час.</li>
-  <li>Списъкът за чакане: докато не те поканим и не направиш профил или докато не поискаш изтриване, най-много 24 месеца.</li>
-  <li>Известията: докато не ги изключиш или браузърът не обяви адреса за невалиден.</li>
-  <li>Резервни копия: седмично копие на базата, всяко се пази 90 дни. Изтритото изчезва от базата веднага, а от копията, когато изтекат, най-много след 90 дни. Копията служат само за възстановяване след авария. Ако някога се наложи да върнем копие, изтритото след него се изтрива отново.</li>
-  <li>Предишни версии на профила (настройките, целите и телесните ти числа в него): пазим до 50 версии, най-много 30 дни, само за да върнем профила ти, ако грешка го повреди. Не се виждат в приложението. Изтриват се, когато оттеглиш съгласие, когато включиш Сейфа и заедно с профила.</li>
-</ul>
-
-<h2>10. Възраст и здраве</h2>
-<p>Приложението е за хора на 18 и повече години. То не е медицинско изделие: не поставя диагнози и не замества лекар. Повече за рисковете на тренировките и гладуването има в <a href="../terms/">Условията за ползване</a>.</p>
-
-<h2>11. Промени</h2>
-<p>При промяна датата горе се сменя. За съществени промени ще разбереш в приложението, преди да влязат в сила.</p>
-</section>
-
-<section id="en" lang="en">
-<h1>Privacy policy</h1>
-<p class="when">fortivs.app, Gladiator and Doctore · effective 16 December 2026</p>
-
-<p class="lead">In short: your data exists only to make the app work. We don't sell it, there are no ads and no tracking. Health data is kept only while you agree, and you can download or delete everything from Settings → Privacy.</p>
-
-<h2>1. Who is responsible</h2>
-<p>FORTIVS is the public site fortivs.app, Gladiator, the app for people who train, and Doctore, the board for coaches, at gladiator.fortivs.app. It is a personal project of a private individual in Bulgaria, who is the controller of your personal data.</p>
-<p>For questions and requests about your data, write to <a href="mailto:privacy@fortivs.app">privacy@fortivs.app</a>. We answer within one month.</p>
-
-<h2>2. What data we process</h2>
-<p>Only what you enter, sync or explicitly allow.</p>
-<ul>
-  <li><b>Account:</b> email address. With Google sign-in, also your name and profile picture.</li>
-  <li><b>Workouts and plans:</b> exercises, sets, weights, reps, RPE and RIR, bar speed, duration, notes, routines, programmes, scheduled workouts and their places.</li>
-  <li><b>Health data</b> (a special category under GDPR Art. 9):
-    <ul>
-      <li>body: weight, height, girths, body fat, bioimpedance, blood pressure, resting heart rate, grip strength and lab results you entered;</li>
-      <li>progress photos: kept on your device, and in the cloud (a private store in the EU) only if you choose "Phone and cloud" at the first photo. The location and the phone's model are removed, and the face can be cut off on the phone. Only you see them: no coach, no connected AI app. Turn the cloud off in Settings and the copy there is deleted. With the vault on (below) the cloud copy is encrypted;</li>
-      <li>health profile: blood-pressure medication, a history of high blood sugar, family history, smoking, food allergies and intolerances;</li>
-      <li>menstrual cycle;</li>
-      <li>mind, sleep and recovery: sleep, evening check-ins, the WHO-5 and PSS-4 questionnaires, breathing, HRV, neuro drills and morning readiness;</li>
-      <li>supplements and medicines, their doses and intake;</li>
-      <li>nutrition, water, caffeine, habits and fasting.</li>
-    </ul>
-  </li>
-  <li><b>Religious tradition</b> (also a special category): only if you choose Orthodox, Islamic or Jewish fasts in the eating regimes.</li>
-  <li><b>Heart rate, sensors and location:</b>
-    <ul>
-      <li>heart rate from a strap or watch, body composition from a scale and speed from a VBT sensor, connected over Bluetooth;</li>
-      <li>a GPS route for outdoor cardio, visible only to you;</li>
-      <li>precise location only when you act: the place of a scheduled workout, sunrise and sunset for eating regimes (rounded), and "Office / Home" detection, which stays on the device.</li>
-    </ul>
-  </li>
-  <li><b>Messages and notifications:</b> the messages you write in the app and the notifications about events in your account.</li>
-  <li><b>Settings:</b> language, theme, units, colours and printer settings. They sync so the app looks the same on all your devices.</li>
-  <li><b>Without an account:</b> the sample workout stays on your device only. If you open a workout from a coach's code, your name, optionally your sex, age and weight, and the current workout go to the server for live sharing, for at most 24 hours.</li>
-  <li><b>Waiting list:</b> your email, the list you joined (Gladiator, the VBT sensor, trainers or gyms), the ad label you came with, and the date.</li>
-</ul>
-<p>We don't collect contacts, advertising identifiers, background location or behaviour in other apps.</p>
-
-<h2>3. Why, and on what legal basis</h2>
-<ul>
-  <li><b>Providing the service</b> (GDPR Art. 6(1)(b)): account, sign-in, syncing workouts, routines, plans and settings, messages, and the waiting-list invitation you asked for.</li>
-  <li><b>Your explicit consent</b> (Art. 6(1)(a) and Art. 9(2)(a)): all health data, religious tradition, location, notifications, live sharing with a coach, the private calendar, the camera and connected AI apps. Consent is voluntary and you can withdraw it at any time without affecting processing before that. Mind and Supplements are switched off in Settings, AI apps in Settings → Connected AI apps, notifications in Settings → Notifications.</li>
-  <li><b>Legitimate interest</b> (Art. 6(1)(f)): server security, bot protection for email sign-in and the anonymous counting on the site and the showcase (section 6).</li>
-</ul>
-
-<h2>4. Where the data is kept</h2>
-<ul>
-  <li><b>On your device</b> (IndexedDB, localStorage, sessionStorage), so the app works offline.</li>
-  <li><b>Supabase:</b> the database and sign-in. The servers are in the EU (AWS eu-west-1, Ireland). Each of your records is accessible only to you, enforced in the database itself. Supabase support from the US and Singapore works under the EU Standard Contractual Clauses. The server functions for the calendar, the AI connection, notifications and account deletion may run on Supabase's global network.</li>
-  <li><b>Cloudflare</b> (Cloudflare, Inc., USA): serves the files of fortivs.app and gladiator.fortivs.app and counts the visits to fortivs.app (section 6). Like any web server it sees your IP address when the page loads and keeps technical logs for security. Cloudflare takes part in the EU-U.S. Data Privacy Framework.</li>
-  <li><b>Database backup</b>: once a week the whole database is copied to a private Cloudflare R2 store located in the EU. Each copy is kept for 90 days and then deleted automatically. The copy is made by an automated job in GitHub Actions (GitHub, Inc., USA): the data passes through GitHub's server only while the copy is made and does not stay there.</li>
-  <li><b>Vault (optional)</b>: if you turn it on in Settings → Privacy, your phone encrypts lab results, blood pressure, bioimpedance, progress photos, your medicines and supplements with their intake ticks, and the cycle before it sends them. For a vault turned on before 14 December 2026, the medicines, supplements and cycle go in only once you confirm it in the app. The key is only on your devices and in the recovery code, which you keep. If you turn on "Unlock with face or finger", the server also keeps a copy of the key, locked with a passkey that is only in your phone and in your Apple or Google account, along with that passkey's id. Your face and finger are checked by the phone itself: all that reaches us is whether the check passed. Someone with your Apple or Google account and the PIN of one of your devices can open the vault with that copy; turn it off and the copy is deleted. The server and the backups hold only encrypted text that we, Supabase and Cloudflare cannot read. A coach and AI apps don't see it. The date, kind and size of each entry stay visible, the pose of a photo too, and so does when you turned the vault on or off. Medicines, supplements and the cycle travel as one document for the box and one for each month of ticks, padded in size: when a document changes is visible, not what is in it. If you asked for a reminder of a dose, the server keeps its minute and its days (every day, chosen days, training or rest days) under a number that doesn't say what it is for. The reminder comes on those days even when you already took it, because the server can't see the ticks. Backups from before you turned it on keep the old data for up to 90 days. The protection doesn't help if your phone is compromised or the app's code is replaced. Someone who signs in to your account can't read the vault, or turn it off without the key, but can delete it together with what is encrypted in it. If you lose all your devices and the code, this data is lost for good and we can't bring it back. If you turn the vault off, the data is kept on the server unencrypted again.</li>
-  <li><b>GitHub Pages</b> (GitHub, Inc., USA): the old address vank0.github.io, which only forwards to fortivs.app until 9 January 2027. GitHub logs the IP address for security and takes part in the EU-U.S. Data Privacy Framework.</li>
-</ul>
-
-<h2>5. Who else receives data</h2>
-<p>Only when you use the feature in question.</p>
-<ul>
-  <li><b>A coach in Doctore:</b> only when you press "Share", accept a coach's code or have remembered the coach. The coach sees the current workout, basic profile values and live heart rate, never GPS routes, notes or history. After it ends, the workout stays on the board for up to 15 minutes and is deleted from the server within 24 hours. Remembered coaches stay until you remove them. When someone tries to connect, the IP address is kept for 1 hour to prevent abuse. The coach's board has no account, only a key on the device.</li>
-  <li><b>The people you message:</b> they see the messages in your shared conversation.</li>
-  <li><b>Connected AI apps</b> (MCP, for example Claude or Gemini): only after you explicitly approve the connection. The app gets read-only access to workouts, sets, records, routines, plans and basic body measurements. Never to other people's data, messages, cycle, blood pressure, lab results, bioimpedance, medicines or religious tradition, enforced in the database. Whatever it reads, the AI provider processes under its own terms, often in the USA.</li>
-  <li><b>Outside services, when you act:</b>
-    <ul>
-      <li><b>Cloudflare Turnstile:</b> when you ask for a sign-in link by email, Cloudflare checks that you are not a bot. It sees your IP address and data about your browser and device only for that check, and commits not to use them for advertising.</li>
-      <li><b>Google:</b> Google sign-in. Your browser loads the profile picture from Google.</li>
-      <li><b>OpenStreetMap Nominatim:</b> searching for a place for a scheduled workout. It sees the text you typed and your IP address.</li>
-      <li><b>Open-Meteo:</b> searching for a city for sunrise and sunset. It sees the city and your IP address.</li>
-      <li><b>Open Food Facts</b> (France): looking up food by barcode. It sees only the barcode and your IP address; the scanning itself happens on the device.</li>
-      <li><b>Orthocal, AlAdhan and Hebcal:</b> once you choose an Orthodox, Islamic or Jewish tradition, the device checks the fasting dates once a month. The service sees the date and your IP address, from which it can guess your tradition.</li>
-      <li><b>Your calendar:</b> only if you enter an .ics calendar address. The server fetches it and returns it to the browser without keeping the address or the content. The device keeps only when you are busy.</li>
-      <li><b>jsDelivr and Google Cloud Storage:</b> only if you turn on the camera for the eye exercises, the browser downloads the face-detection model. Both services see your IP address. Camera frames are processed only on the device and are never stored or sent.</li>
-      <li><b>YouTube</b> (youtube-nocookie.com): only if you add a YouTube clip to an interval workout yourself. YouTube sees your IP address and writes data in the browser.</li>
-      <li><b>The push services</b> of Apple, Google, Mozilla and Microsoft: only if you turn notifications on. The message is encrypted and carries only a short code, no health data. On the server we keep the delivery address, the keys, the time zone and the browser type.</li>
-    </ul>
-  </li>
-</ul>
-
-<h2>6. Counting on the site and the showcase</h2>
-<p>The site fortivs.app counts pages opened and sign-ups to the list. The showcase in the app, for people without a profile, counts how often each step is reached: page opened, section reached, button pressed, sample workout started and finished. We keep only the step, its place and the ad label (utm_source, utm_campaign or c). No name, email, IP address, browser or identifier. If your browser asks not to be tracked (Do Not Track or Global Privacy Control), nothing is sent. The records stay in Supabase in the EU and are deleted automatically after 24 months.</p>
-<p>The site fortivs.app (not the app) also loads Cloudflare Web Analytics, under the same condition: not if your browser asks not to be tracked. The script writes and reads nothing in your browser and does not recognise you between visits. Cloudflare sees the page's address, where you came from, the country (from the IP address), the browser, the kind of device and how fast the page loaded. It shows us only totals.</p>
-
-<h2>7. Cookies and browser storage</h2>
-<p>There are no advertising or tracking cookies. The site fortivs.app writes nothing to your browser. In the app, IndexedDB and localStorage keep your settings and your data for offline use. The ad label is read once from the address and removed from it, never kept.</p>
-
-<h2>8. Your rights</h2>
-<ul>
-  <li><b>Access and portability</b> (Art. 15 and 20): Settings → Privacy → "Export all my data" downloads one JSON file with everything.</li>
-  <li><b>Correction</b> (Art. 16): everything can be edited in the app.</li>
-  <li><b>Erasure</b> (Art. 17): a single record is deleted at once. For syncing between devices only a technical mark with an identifier and a time remains, and it disappears after 180 days. Settings → Privacy → "Delete account and all data" removes at once the account, all records, the deletion marks, the AI connections and the data on the device. In the backups the data stays until they expire (section 9).</li>
-  <li><b>Restriction, objection and withdrawing consent</b> (Art. 18, 21 and 7): in Settings or by email to us.</li>
-  <li><b>Automated decisions</b> (Art. 22): we make no solely automated decisions with legal or similarly significant effects on you.</li>
-  <li><b>Complaints:</b> to the Bulgarian Commission for Personal Data Protection, 2 Prof. Tsvetan Lazarov Blvd., Sofia 1592, <a href="https://www.cpdp.bg">cpdp.bg</a>, or the authority where you live.</li>
-</ul>
-
-<h2>9. How long we keep data</h2>
-<ul>
-  <li>Your account and records: while the account exists. After deletion they are gone at once.</li>
-  <li>Deletion marks: 180 days. Counting on the site and the showcase: 24 months. Workouts in Doctore: up to 24 hours. The IP address when connecting to a coach: 1 hour.</li>
-  <li>The waiting list: until we invite you and you make a profile, or until you ask for deletion, at most 24 months.</li>
-  <li>Notifications: until you turn them off or the browser reports the address as invalid.</li>
-  <li>Backups: a weekly copy of the database, each kept for 90 days. Deleted data leaves the database at once and the copies when they expire, at most after 90 days. The copies are used only to recover from a failure. If we ever restore one, whatever was deleted after it is deleted again.</li>
-  <li>Earlier versions of your profile (the settings, goals and body numbers in it): we keep up to 50 versions, for at most 30 days, only to put your profile back if a fault damages it. They are not shown in the app. They are deleted when you withdraw a consent, when you turn on the Vault, and together with your account.</li>
-</ul>
-
-<h2>10. Age and health</h2>
-<p>The app is for people aged 18 and over. It is not a medical device: it doesn't diagnose and doesn't replace a doctor. More on the risks of training and fasting is in the <a href="../terms/#en">Terms of use</a>.</p>
-
-<h2>11. Changes</h2>
-<p>When this policy changes, the date above changes. You will learn about significant changes in the app before they take effect.</p>
-</section>
-
-<footer>FORTIVS · <a href="../">fortivs.app</a> · <a href="../terms/">Условия за ползване / Terms of use</a></footer>
+<main id="m" hidden>
+  <h1 id="t"></h1>
+  <p id="p"></p>
+  <button id="dl" type="button"></button>
+  <a id="go" class="btn"></a>
 </main>
+<noscript>FORTIVS: <a href="https://gladiator.fortivs.app/" style="color:#a8b2d1">gladiator.fortivs.app</a></noscript>
+<script>
+(async () => {
+  const NEW = "https://gladiator.fortivs.app";
+  const SUPA = "https://fmymgxkkjtqxytnzkahv.supabase.co", KEY = "sb_publishable_TX8wNpsi3Q0CG1Fr2ucExQ_7lcgQ05A";
+  const target = NEW + location.pathname.replace(/^\/gymos(?=\/)/, "") + location.search + location.hash;
+  const en = (() => { try { return /^en/.test(localStorage.getItem("fortivs.locale.v1") || localStorage.getItem("gymlog.locale.v1") || ""); } catch { return false; } })();
+  const ours = (s) => /\/(gymos|doctore)\//.test(s) || /^(fortivs|gymlog|gymos)/.test(s);
+
+  // 1. Only this app's workers and caches: the same origin holds the owner's other apps.
+  try {
+    for (const r of (await navigator.serviceWorker?.getRegistrations()) ?? []) if (ours(r.scope)) await r.unregister();
+    for (const k of (await caches?.keys()) ?? []) if (ours(k)) await caches.delete(k);
+  } catch {}
+
+  // 2. Unsent changes in the old database ("fortivs"; "gymlog" before 2026-12-12). Opening a name
+  //    that does not exist would create it: the upgrade is aborted instead.
+  const open = (name) => new Promise((res) => {
+    let rq;
+    try { rq = indexedDB.open(name); } catch { return res(null); }
+    rq.onupgradeneeded = () => rq.transaction.abort();
+    rq.onerror = () => res(null);
+    rq.onblocked = () => res(null);
+    rq.onsuccess = () => res(rq.result);
+  });
+  const req = (r) => new Promise((res) => { r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+  const dbs = (await Promise.all(["fortivs", "gymlog"].map(open))).filter(Boolean);
+  let pending = 0;
+  for (const d of dbs) if (d.objectStoreNames.contains("syncOutbox")) pending += (await req(d.transaction("syncOutbox").objectStore("syncOutbox").count())) || 0;
+
+  // 3. The session kept here: refresh it (a stolen, already-used token fails, and its reuse ends the
+  //    whole session on the server), sign that session out, and forget it.
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (!/^sb-.+-auth-token$/.test(k || "")) continue;
+    try {
+      const s = JSON.parse(localStorage.getItem(k));
+      const r = await fetch(SUPA + "/auth/v1/token?grant_type=refresh_token", {
+        method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: s.refresh_token }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        await fetch(SUPA + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + j.access_token } });
+      }
+    } catch {}
+    localStorage.removeItem(k);
+  }
+
+  if (!pending) { dbs.forEach((d) => d.close()); location.replace(target); return; }
+
+  // 4. Unsent changes: the whole old database as a FORTIVS backup (the format of exportBackup in
+  //    shared/lib/share.ts); the import keeps any row that is newer on the new address.
+  const T = en
+    ? { t: "We've moved", p: pending === 1 ? "1 change here never reached the server." : "{n} changes here never reached the server.", q: " Download them, then open them in the new app: Settings → Import.", dl: "Download the changes", go: "Open gladiator.fortivs.app" }
+    : { t: "Преместихме се", p: pending === 1 ? "1 промяна тук не стигна до сървъра." : "{n} промени тук не стигнаха до сървъра.", q: " Свали ги и ги отвори в новото приложение: Настройки → Импорт.", dl: "Свали промените", go: "Отвори gladiator.fortivs.app" };
+  document.documentElement.lang = en ? "en" : "bg";
+  document.getElementById("t").textContent = T.t;
+  document.getElementById("p").textContent = T.p.replace("{n}", String(pending)) + T.q;
+  document.getElementById("dl").textContent = T.dl;
+  const go = document.getElementById("go");
+  go.textContent = T.go;
+  go.href = target;
+  document.getElementById("dl").onclick = async () => {
+    const data = {};
+    for (const d of dbs) {
+      for (const s of d.objectStoreNames) {
+        if (s === "syncOutbox" || s === "bodyPhotos") continue; // the queue itself; photos are blobs
+        let rows = (await req(d.transaction(s).objectStore(s).getAll())) || [];
+        if (s === "exercises") rows = rows.filter((e) => e && e.isCustom); // the catalogue reseeds itself
+        data[s] = (data[s] || []).concat(rows);
+      }
+    }
+    const blob = new Blob([JSON.stringify({ app: "fortivs", v: 1, kind: "backup", data })], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "fortivs-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+  };
+  document.getElementById("m").hidden = false;
+})();
+</script>
 </body>
 </html>

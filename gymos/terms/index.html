@@ -2,174 +2,118 @@
 <html lang="bg">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Условия за ползване · FORTIVS</title>
-<meta name="description" content="Условията, при които ползваш FORTIVS Gladiator и Doctore.">
-<link rel="icon" href="../favicon.svg" type="image/svg+xml">
-<link rel="alternate" hreflang="en" href="#en">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>FORTIVS</title>
 <!--
-  Static on purpose, like ../privacy/: Google's OAuth consent screen and the app link here.
-  The English half below says the same as the Bulgarian one.
+  The old address (vank0.github.io/gymos/ and /doctore/) after its retirement (owner, 2026-12-19:
+  the origin is shared with the owner's other Pages apps, so a session token kept here is readable by
+  all of them). Published ONCE into the Pages repo by hand (HANDOFF 2026-12-19), with
+  https://fmymgxkkjtqxytnzkahv.supabase.co / sb_publishable_TX8wNpsi3Q0CG1Fr2ucExQ_7lcgQ05A filled in from apps/fortivs/.env.local (both public).
+  1. drops this app's workers and caches (only ours: the origin holds other apps);
+  2. revokes the session kept here and removes it;
+  3. unsent changes (an outbox row in the old database) are offered as a backup file the new
+     address imports (Settings → Import); nothing here is deleted;
+  4. otherwise forwards to the same page on gladiator.fortivs.app.
 -->
 <style>
-  :root { color-scheme: light dark; --bg: #eef1f6; --ink: #1b2030; --dim: #4a5168; --line: #d3d8e3; --accent: #4a2fd6; }
-  @media (prefers-color-scheme: dark) { :root { --bg: #12141d; --ink: #e9ebf3; --dim: #a6acbf; --line: #2a2e3d; --accent: #b3a6ff; } }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 46rem; margin: 0 auto; padding: 24px 20px 64px; }
-  header { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
-  .mark { font-weight: 800; letter-spacing: .08em; text-decoration: none; color: var(--ink); }
-  nav a, a { color: var(--accent); }
-  nav { display: flex; gap: 16px; }
-  nav a { display: inline-block; padding: 10px 2px; }
-  h1 { font-size: 2rem; line-height: 1.2; margin: 32px 0 4px; }
-  h2 { font-size: 1.25rem; line-height: 1.3; margin: 36px 0 8px; }
-  h3 { font-size: 1rem; margin: 20px 0 4px; }
-  .when { color: var(--dim); margin: 0 0 20px; }
-  .lead { font-size: 1.0625rem; }
-  ul { padding-left: 1.25rem; }
-  li { margin: 4px 0; }
-  li ul { margin: 4px 0; }
-  section + section { margin-top: 64px; padding-top: 8px; border-top: 1px solid var(--line); }
-  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--dim); }
+  body{font:16px/1.5 system-ui,sans-serif;background:#1c2130;color:#eef2ff;display:grid;place-items:center;min-height:100vh;margin:0;padding:24px;box-sizing:border-box}
+  main{max-width:400px}
+  h1{font-size:26px;margin:0 0 8px}
+  p{color:#c3cbe0;margin:0 0 24px}
+  button,a.btn{display:block;width:100%;box-sizing:border-box;min-height:48px;border:0;border-radius:12px;font:600 16px system-ui,sans-serif;text-align:center;text-decoration:none;padding:12px;margin:0 0 12px;cursor:pointer}
+  button{background:#4f5fd6;color:#fff}
+  a.btn{background:#2a3147;color:#eef2ff}
 </style>
 </head>
 <body>
-<main>
-<header>
-  <a class="mark" href="../">FORTIVS</a>
-  <nav><a href="../privacy/">Поверителност</a><a href="#en" hreflang="en" lang="en">English</a></nav>
-</header>
-
-<section id="bg" lang="bg">
-<h1>Условия за ползване</h1>
-<p class="when">FORTIVS Gladiator и Doctore · в сила от 14 декември 2026</p>
-
-<p class="lead">Като ползваш FORTIVS, приемаш тези условия. Те са кратки, защото услугата е проста: дневник за тренировки, хранене и възстановяване, който пази данните ти и ги показва на теб.</p>
-
-<h2>1. Кой предоставя услугата</h2>
-<p>FORTIVS, тоест приложението Gladiator и таблото за треньори Doctore на fortivs.app, е личен проект на физическо лице в България. Връзка: <a href="mailto:privacy@fortivs.app">privacy@fortivs.app</a>.</p>
-
-<h2>2. Какво получаваш</h2>
-<ul>
-  <li>Засега FORTIVS е безплатен. Ако някога има платен план, той ще има свои условия и нищо няма да струва пари без изричното ти съгласие преди плащането.</li>
-  <li>Приложението работи и без интернет и се синхронизира, когато има връзка. Не обещаваме, че ще работи без прекъсване или без грешки.</li>
-  <li>Може да променяме, добавяме или махаме функции. Ако някога спрем услугата изцяло, ще те предупредим поне 30 дни по-рано, за да можеш да свалиш данните си.</li>
-</ul>
-
-<h2>3. Твоят акаунт</h2>
-<ul>
-  <li>Трябва да си на 18 или повече години.</li>
-  <li>Влизаш с Google или с имейл. Пази достъпа до акаунта си: всичко, направено от него, се смята за направено от теб.</li>
-  <li>Можеш да изтриеш акаунта си по всяко време от Настройки → Поверителност.</li>
-</ul>
-
-<h2>4. Здраве и безопасност</h2>
-<p>FORTIVS не е медицинско изделие и не дава медицински съвети. Числата, калкулаторите, програмите, режимите на хранене и автоматичните промени в тренировката са ориентир, не предписание.</p>
-<ul>
-  <li>Говори с лекар, преди да започнеш нови тренировки или режим на хранене, особено при бременност или кърмене, сърдечни проблеми, диабет, високо кръвно, прием на лекарства или хранително разстройство.</li>
-  <li>Гладуване над 24 часа, със или без вода, носи сериозни рискове. Не го прави без лекарско наблюдение.</li>
-  <li>Спри веднага при болка, замайване, задух или друг тревожен симптом и потърси помощ.</li>
-  <li>Решенията за тренировките, храненето и здравето си са твои.</li>
-</ul>
-
-<h2>5. Твоите данни</h2>
-<p>Данните, които въвеждаш, остават твои. Даваш ни право да ги пазим и обработваме само колкото е нужно, за да работи услугата за теб. Как точно, пише в <a href="../privacy/">Политиката за поверителност</a>. Можеш да ги свалиш или изтриеш по всяко време.</p>
-
-<h2>6. Треньори и живо споделяне</h2>
-<ul>
-  <li>Треньорът в Doctore вижда само това, което сам споделиш, и само докато трае споделянето.</li>
-  <li>FORTIVS не е страна в отношенията ти с треньора. Съветите, програмите и цените на треньора са негова отговорност.</li>
-  <li>Треньор, който ползва Doctore, отговаря за данните на хората, които тренира, и ги ползва само за тренировката им.</li>
-</ul>
-
-<h2>7. Свързани AI приложения</h2>
-<p>Ако свържеш AI приложение, то чете данните ти само с твоето одобрение и по условията на своя доставчик. Отговорите му не са медицински съвет и FORTIVS не носи отговорност за тях.</p>
-
-<h2>8. Какво не е позволено</h2>
-<ul>
-  <li>Да опитваш достъп до чужди акаунти или данни.</li>
-  <li>Да натоварваш, атакуваш или пречиш на работата на услугата.</li>
-  <li>Да се представяш за друг човек или да пращаш незаконно, обидно или чуждо съдържание в съобщенията.</li>
-  <li>Да ползваш FORTIVS за незаконни цели.</li>
-</ul>
-<p>При нарушение можем да спрем акаунта. Ще ти кажем защо, освен ако законът не го забранява.</p>
-
-<h2>9. Отговорност</h2>
-<p>Предоставяме услугата такава, каквато е. Доколкото законът позволява, не отговаряме за вреди от прекъсване на услугата, загуба на данни или решения, взети въз основа на числата в приложението. Това не ограничава отговорността ни за умисъл или груба небрежност, за вреди на живота и здравето, нито правата ти като потребител по закон.</p>
-
-<h2>10. Промени в условията</h2>
-<p>При промяна датата горе се сменя. За съществени промени ще разбереш в приложението поне 30 дни преди да влязат в сила. Ако не си съгласен, можеш да свалиш данните си и да изтриеш акаунта.</p>
-
-<h2>11. Приложимо право</h2>
-<p>Прилага се българското право. Споровете се решават от компетентния български съд. Ако живееш в друга държава от ЕС, запазваш защитата, която ти дава правото на тази държава.</p>
-</section>
-
-<section id="en" lang="en">
-<h1>Terms of use</h1>
-<p class="when">FORTIVS Gladiator and Doctore · effective 14 December 2026</p>
-
-<p class="lead">By using FORTIVS you accept these terms. They are short because the service is simple: a log for training, nutrition and recovery that keeps your data and shows it to you.</p>
-
-<h2>1. Who provides the service</h2>
-<p>FORTIVS, meaning the Gladiator app and the Doctore coach board at fortivs.app, is a personal project of a private individual in Bulgaria. Contact: <a href="mailto:privacy@fortivs.app">privacy@fortivs.app</a>.</p>
-
-<h2>2. What you get</h2>
-<ul>
-  <li>For now FORTIVS is free. If there is ever a paid plan, it will have its own terms, and nothing will cost money without your explicit agreement before payment.</li>
-  <li>The app works offline and syncs when there is a connection. We don't promise that it will run without interruption or without errors.</li>
-  <li>We may change, add or remove features. If we ever stop the service entirely, we will tell you at least 30 days in advance so you can download your data.</li>
-</ul>
-
-<h2>3. Your account</h2>
-<ul>
-  <li>You must be 18 or older.</li>
-  <li>You sign in with Google or with email. Keep access to your account safe: anything done from it counts as done by you.</li>
-  <li>You can delete your account at any time from Settings → Privacy.</li>
-</ul>
-
-<h2>4. Health and safety</h2>
-<p>FORTIVS is not a medical device and gives no medical advice. The numbers, calculators, programmes, eating regimes and automatic changes to a workout are guidance, not a prescription.</p>
-<ul>
-  <li>Talk to a doctor before starting new training or an eating regime, especially if you are pregnant or breastfeeding, or have heart problems, diabetes, high blood pressure, take medication or have an eating disorder.</li>
-  <li>Fasting longer than 24 hours, with or without water, carries serious risks. Don't do it without medical supervision.</li>
-  <li>Stop at once if you feel pain, dizziness, shortness of breath or any other worrying symptom, and get help.</li>
-  <li>Decisions about your training, food and health are yours.</li>
-</ul>
-
-<h2>5. Your data</h2>
-<p>The data you enter stays yours. You allow us to store and process it only as far as needed to run the service for you. The details are in the <a href="../privacy/#en">Privacy policy</a>. You can download or delete it at any time.</p>
-
-<h2>6. Coaches and live sharing</h2>
-<ul>
-  <li>A coach in Doctore sees only what you share, and only while the sharing lasts.</li>
-  <li>FORTIVS is not a party to your relationship with the coach. The coach's advice, programmes and prices are the coach's responsibility.</li>
-  <li>A coach who uses Doctore is responsible for the data of the people they train and uses it only for their training.</li>
-</ul>
-
-<h2>7. Connected AI apps</h2>
-<p>If you connect an AI app, it reads your data only with your approval and under its provider's terms. Its answers are not medical advice and FORTIVS is not responsible for them.</p>
-
-<h2>8. What is not allowed</h2>
-<ul>
-  <li>Trying to access other people's accounts or data.</li>
-  <li>Overloading, attacking or disrupting the service.</li>
-  <li>Pretending to be someone else, or sending unlawful, abusive or someone else's content in messages.</li>
-  <li>Using FORTIVS for unlawful purposes.</li>
-</ul>
-<p>If these terms are broken we may suspend the account. We will tell you why, unless the law forbids it.</p>
-
-<h2>9. Liability</h2>
-<p>We provide the service as it is. As far as the law allows, we are not liable for damage from interruptions, data loss or decisions based on the numbers in the app. This doesn't limit our liability for intent or gross negligence, for harm to life and health, or your statutory rights as a consumer.</p>
-
-<h2>10. Changes to these terms</h2>
-<p>When they change, the date above changes. You will learn about significant changes in the app at least 30 days before they take effect. If you don't agree, you can download your data and delete your account.</p>
-
-<h2>11. Governing law</h2>
-<p>Bulgarian law applies. Disputes go to the competent Bulgarian court. If you live in another EU country, you keep the protection its law gives you.</p>
-</section>
-
-<footer>FORTIVS · <a href="../">fortivs.app</a> · <a href="../privacy/">Политика за поверителност / Privacy policy</a></footer>
+<main id="m" hidden>
+  <h1 id="t"></h1>
+  <p id="p"></p>
+  <button id="dl" type="button"></button>
+  <a id="go" class="btn"></a>
 </main>
+<noscript>FORTIVS: <a href="https://gladiator.fortivs.app/" style="color:#a8b2d1">gladiator.fortivs.app</a></noscript>
+<script>
+(async () => {
+  const NEW = "https://gladiator.fortivs.app";
+  const SUPA = "https://fmymgxkkjtqxytnzkahv.supabase.co", KEY = "sb_publishable_TX8wNpsi3Q0CG1Fr2ucExQ_7lcgQ05A";
+  const target = NEW + location.pathname.replace(/^\/gymos(?=\/)/, "") + location.search + location.hash;
+  const en = (() => { try { return /^en/.test(localStorage.getItem("fortivs.locale.v1") || localStorage.getItem("gymlog.locale.v1") || ""); } catch { return false; } })();
+  const ours = (s) => /\/(gymos|doctore)\//.test(s) || /^(fortivs|gymlog|gymos)/.test(s);
+
+  // 1. Only this app's workers and caches: the same origin holds the owner's other apps.
+  try {
+    for (const r of (await navigator.serviceWorker?.getRegistrations()) ?? []) if (ours(r.scope)) await r.unregister();
+    for (const k of (await caches?.keys()) ?? []) if (ours(k)) await caches.delete(k);
+  } catch {}
+
+  // 2. Unsent changes in the old database ("fortivs"; "gymlog" before 2026-12-12). Opening a name
+  //    that does not exist would create it: the upgrade is aborted instead.
+  const open = (name) => new Promise((res) => {
+    let rq;
+    try { rq = indexedDB.open(name); } catch { return res(null); }
+    rq.onupgradeneeded = () => rq.transaction.abort();
+    rq.onerror = () => res(null);
+    rq.onblocked = () => res(null);
+    rq.onsuccess = () => res(rq.result);
+  });
+  const req = (r) => new Promise((res) => { r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+  const dbs = (await Promise.all(["fortivs", "gymlog"].map(open))).filter(Boolean);
+  let pending = 0;
+  for (const d of dbs) if (d.objectStoreNames.contains("syncOutbox")) pending += (await req(d.transaction("syncOutbox").objectStore("syncOutbox").count())) || 0;
+
+  // 3. The session kept here: refresh it (a stolen, already-used token fails, and its reuse ends the
+  //    whole session on the server), sign that session out, and forget it.
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (!/^sb-.+-auth-token$/.test(k || "")) continue;
+    try {
+      const s = JSON.parse(localStorage.getItem(k));
+      const r = await fetch(SUPA + "/auth/v1/token?grant_type=refresh_token", {
+        method: "POST", headers: { apikey: KEY, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: s.refresh_token }),
+      });
+      if (r.ok) {
+        const j = await r.json();
+        await fetch(SUPA + "/auth/v1/logout?scope=local", { method: "POST", headers: { apikey: KEY, Authorization: "Bearer " + j.access_token } });
+      }
+    } catch {}
+    localStorage.removeItem(k);
+  }
+
+  if (!pending) { dbs.forEach((d) => d.close()); location.replace(target); return; }
+
+  // 4. Unsent changes: the whole old database as a FORTIVS backup (the format of exportBackup in
+  //    shared/lib/share.ts); the import keeps any row that is newer on the new address.
+  const T = en
+    ? { t: "We've moved", p: pending === 1 ? "1 change here never reached the server." : "{n} changes here never reached the server.", q: " Download them, then open them in the new app: Settings → Import.", dl: "Download the changes", go: "Open gladiator.fortivs.app" }
+    : { t: "Преместихме се", p: pending === 1 ? "1 промяна тук не стигна до сървъра." : "{n} промени тук не стигнаха до сървъра.", q: " Свали ги и ги отвори в новото приложение: Настройки → Импорт.", dl: "Свали промените", go: "Отвори gladiator.fortivs.app" };
+  document.documentElement.lang = en ? "en" : "bg";
+  document.getElementById("t").textContent = T.t;
+  document.getElementById("p").textContent = T.p.replace("{n}", String(pending)) + T.q;
+  document.getElementById("dl").textContent = T.dl;
+  const go = document.getElementById("go");
+  go.textContent = T.go;
+  go.href = target;
+  document.getElementById("dl").onclick = async () => {
+    const data = {};
+    for (const d of dbs) {
+      for (const s of d.objectStoreNames) {
+        if (s === "syncOutbox" || s === "bodyPhotos") continue; // the queue itself; photos are blobs
+        let rows = (await req(d.transaction(s).objectStore(s).getAll())) || [];
+        if (s === "exercises") rows = rows.filter((e) => e && e.isCustom); // the catalogue reseeds itself
+        data[s] = (data[s] || []).concat(rows);
+      }
+    }
+    const blob = new Blob([JSON.stringify({ app: "fortivs", v: 1, kind: "backup", data })], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "fortivs-" + new Date().toISOString().slice(0, 10) + ".json";
+    a.click();
+  };
+  document.getElementById("m").hidden = false;
+})();
+</script>
 </body>
 </html>
