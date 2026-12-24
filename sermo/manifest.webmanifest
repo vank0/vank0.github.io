@@ -1,0 +1,2 @@
+{ "name": "Sermo: кабинет за говор", "short_name": "Sermo", "lang": "bg", "start_url": "./", "display": "standalone", "background_color": "#dfe7ec", "theme_color": "#dfe7ec",
+  "icons": [{ "src": "ikona.svg", "sizes": "any", "type": "image/svg+xml" }, { "src": "ikona-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "ikona-512.png", "sizes": "512x512", "type": "image/png" }] }
