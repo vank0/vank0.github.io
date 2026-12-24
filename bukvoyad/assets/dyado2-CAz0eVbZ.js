@@ -1,0 +1,1 @@
+import{n as e}from"./people-Ds4tQcmV.js";var t=e({hair:`тебешир`,cut:`bald`,top:`бор`,low:`сив`,shoe:`шоколад`,beard:`тебешир`,tache:`тебешир`,glasses:`катран`,move:`wave`});export{t as default};

@@ -1,0 +1,1 @@
+import{n as e}from"./people-Ds4tQcmV.js";var t=e({hair:`шоколад`,top:`трева`,hood:`frog`,move:`jump`});export{t as default};

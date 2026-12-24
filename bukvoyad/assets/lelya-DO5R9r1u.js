@@ -1,0 +1,1 @@
+import{n as e}from"./people-Ds4tQcmV.js";var t=e({hair:`морков`,cut:`curls`,top:`бор`,dress:!0,shoe:`жълтък`,lips:`малина`,move:`dance`});export{t as default};

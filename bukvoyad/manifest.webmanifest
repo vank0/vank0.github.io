@@ -1,0 +1,19 @@
+{
+  "id": "/bukvoyad/",
+  "name": "Буквояд",
+  "short_name": "Буквояд",
+  "description": "Пластилинов дракон яде букви и изплюва думички. Игра за първо четене и броене на български.",
+  "lang": "bg",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#8fd3e6",
+  "theme_color": "#8fd3e6",
+  "categories": ["education", "kids", "games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
